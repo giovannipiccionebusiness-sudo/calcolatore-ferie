@@ -1,5 +1,5 @@
 import {isAuthorizationRequest,documentAction,documentStatus} from './document-workflow.js?v=147';
-import {createQuickPresence} from './quick-presence.js?v=145';
+import {createQuickPresence} from './quick-presence.js?v=148';
 import {createDriveOcrPilot} from './drive-ocr-ui.js?v=133';
 import {showDocument} from './document-viewer.js?v=133';
 import {downloadDocument} from './document-download.js?v=133';
