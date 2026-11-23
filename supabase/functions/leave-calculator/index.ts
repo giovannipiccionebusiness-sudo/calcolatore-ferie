@@ -20,7 +20,7 @@ Deno.serve(async req=>{
   if(!admin)return reply({error:'Operazione riservata all’amministratore'},403);
   if(body.action==='attendance_roster'){
    async function rows(table:string,columns:string,order:string){let out:any[]=[];for(let offset=0;;offset+=500){const {data,error}=await db.from(table).select(columns).order(order).range(offset,offset+499);if(error)throw error;out.push(...(data||[]));if(!data||data.length<500)return out;}}
-   const [people,accounts,configs]=await Promise.all([rows('leave_people','person_key,surname,given_name,site,account_id','person_key'),rows('profiles','id,full_name,site,active','id'),rows('leave_config','person_key,data,version','person_key')]);
+   const [people,accounts,configs]=await Promise.all([rows('leave_people','person_key,matricola,surname,given_name,site,account_id','person_key'),rows('profiles','id,full_name,site,active','id'),rows('leave_config','person_key,data,version','person_key')]);
    const workerIds=new Set((await rows('profiles','id,role','id')).filter(p=>p.role==='worker').map(p=>p.id));
    return reply({people,accounts:accounts.filter(a=>workerIds.has(a.id)),configs:configs.map(r=>({person_key:r.person_key,version:r.version,data:{schedules:r.data?.schedules||[],day_overrides:r.data?.day_overrides||[]}}))});
   }
