@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const sections=[
+ ['uploadmode','Caricamento fogli presenze','▤','Settimanale o mensile definitivo','#presenceUploadMode'],
  ['quickpresence','Consultazione rapida presenze','▤','Fogli per cognome, CDC e mese','#quickPresence'],
  ['ocr','Confronto fogli OCR','▤','Prova assistita · Donatello Annunziata','#driveOcrPilot'],
  ['presence','Presenze e budget','▦','Foglio mensile e ore per CDC','#presenceConsole',true],
@@ -25,7 +26,7 @@ function panels(key){const def=sections.find(s=>s[0]===key);return def?[...new S
 function applyView(){
  if(!root)return;
  root.dataset.adminView=active;home.hidden=active!=='home';workspace.hidden=active==='home';
- scope.hidden=!['home','documents','declarations','workers','shifts','missing','deliveries'].includes(active);
+ scope.hidden=!['home','documents','declarations','workers','shifts','missing','deliveries','uploadmode'].includes(active);
  const anchor=active==='home'?priorities:workspace.querySelector('.admin-unavailable'),parent=active==='home'?home:workspace;if(scope.parentElement!==parent)parent.insertBefore(scope,anchor);
  const month=$('adminMonth').value;const date=/^\d{4}-\d{2}$/.test(month)?new Date(month+'-01T12:00:00').toLocaleDateString('it-IT',{month:'long',year:'numeric'}):'Seleziona mese';scopeLabel.textContent=date+' · '+($('adminSite').value||'Tutti i CDC');
  for(const card of [...root.children])card.classList.remove('admin-workspace-visible');
@@ -117,7 +118,7 @@ function setup(){
  for(const key of keys){const [,label,icon,hint]=sections.find(s=>s[0]===key),b=button('',()=>openAdminSection(key),'admin-area-link');b.dataset.openSection=key;const copy=el('span');copy.append(el('strong',label),el('small',hint));b.append(el('span',icon,'admin-area-icon'),copy,el('span','›','admin-area-arrow'));grid.append(b);}
  if(area==='Archivi e storico'){const archive=button('',()=>$('showArchive').click(),'admin-area-link'),copy=el('span');copy.append(el('strong','Archivio lavoratori'),el('small','Consulta ed esporta i documenti'));archive.append(el('span','▤','admin-area-icon'),copy,el('span','›','admin-area-arrow'));grid.prepend(archive);}
  group.append(heading,grid);macros.append(group);}
- home.append(macros);workspace=el('div');workspace.hidden=true;const bar=el('div',null,'admin-workspace-bar');jump=el('select');jump.setAttribute('aria-label','Vai a una sezione');jump.append(new Option('Scegli una sezione',''));for(const [key,label]of sections)jump.append(new Option(label,key));jump.onchange=()=>openAdminSection(jump.value);bar.append(button('‹ Menu',()=>openAdminSection('home'),'admin-back'),jump);title=el('h2',null,'admin-workspace-title');title.tabIndex=-1;workspace.append(bar,title,el('p',null,'admin-unavailable'));hub.append(home,workspace);root.prepend(hub);
+ const uploadModeHome=button('Caricamento fogli: settimanale / mensile definitivo',()=>openAdminSection('uploadmode'),'admin-back');uploadModeHome.id='openPresenceUploadMode';uploadModeHome.dataset.openSection='uploadmode';uploadModeHome.style.width='100%';uploadModeHome.style.margin='0 0 14px';home.append(uploadModeHome,macros);workspace=el('div');workspace.hidden=true;const bar=el('div',null,'admin-workspace-bar');jump=el('select');jump.setAttribute('aria-label','Vai a una sezione');jump.append(new Option('Scegli una sezione',''));for(const [key,label]of sections)jump.append(new Option(label,key));jump.onchange=()=>openAdminSection(jump.value);bar.append(button('‹ Menu',()=>openAdminSection('home'),'admin-back'),jump);title=el('h2',null,'admin-workspace-title');title.tabIndex=-1;workspace.append(bar,title,el('p',null,'admin-unavailable'));hub.append(home,workspace);root.prepend(hub);
  filterCard=$('adminSite').closest('section');filterCard.classList.add('admin-filter-panel');const fields=el('div',null,'admin-filter-fields');for(const id of ['adminSite','adminMonth']){const input=$(id),label=filterCard.querySelector(`label[for="${id}"]`),group=el('div');group.append(label,input);fields.append(group);}fields.append($('refreshAdmin'));filterCard.insertBefore(fields,$('adminStats'));scope=el('details',null,'admin-scope');scopeLabel=el('summary');scopeLabel.setAttribute('aria-label','Filtra per mese e centro di costo');scope.append(scopeLabel,filterCard);home.insertBefore(scope,priorities);
  $('showOperations').textContent='Pannello';$('showOperations').addEventListener('click',()=>openAdminSection('home',{focus:false}));
  observer=new MutationObserver(()=>{refreshAdminMenu();});observer.observe(root,{childList:true});
