@@ -12,7 +12,7 @@ const sections=[
  ['notifications','Controllo notifiche','🔔','Invii, aperture e problemi','.notification-report',true],
  ['messages','Messaggi ai lavoratori','✉','Comunicazioni individuali o per CDC','#messageSite'],
  ['missing','Sollecita mancanti','!','Richiedi i fogli settimanali','#missingList'],
- ['deliveries','Consegne mensili','✓','Chi ha caricato il definitivo','#deliveryList'],
+ ['deliveries','Consegne mensili','✓','Modalità invio e fogli definitivi','#deliveryList, #presenceUploadMode'],
  ['balances','Saldi ferie e ROL','▥','Importazioni e proiezioni','.leave-panel'],
  ['sitebudget','Ore per sede N153','▦','Controllo del budget per sede','.hour-budget'],
  ['drive','Archivio Google Drive','☁','Originali e scansioni salvati','[data-admin-drive]'],

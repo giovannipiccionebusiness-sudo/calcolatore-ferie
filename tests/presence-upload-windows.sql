@@ -1,0 +1,55 @@
+-- Run after presence-upload-windows.sql inside a transaction; always roll back.
+create temporary table documents(site text,month text,stage text,category text,review_status text);
+create trigger mode_guard before insert on pg_temp.documents for each row execute function private.enforce_presence_upload_mode();
+create temporary table colleague_upload_intents(month text,stage text,category text);
+create trigger mode_guard before insert on pg_temp.colleague_upload_intents for each row execute function private.enforce_presence_upload_mode();
+grant select,insert,update on pg_temp.documents to authenticated;
+grant select,insert on pg_temp.colleague_upload_intents to authenticated;
+select set_config('request.jwt.claim.sub',(select id::text from public.profiles where role='admin' and active limit 1),true);
+set local role authenticated;
+do $$begin
+ insert into pg_temp.documents values('N153','2099-11','weekly','presenze','pending');
+ begin
+  insert into pg_temp.documents values('N153','2099-11','final','presenze','pending');raise exception 'TEST: final allowed in weekly mode';
+ exception when others then if sqlerrm not like 'Per il mese%settimanale%' then raise;end if;end;
+ perform public.set_presence_upload_window('2099-11','N153',true,'{}');
+ if not exists(select 1 from public.presence_upload_windows where site='N153' and month='2099-11' and final_only and version=1 and updated_by=auth.uid()) then raise exception 'TEST: setting not persisted';end if;
+ begin perform public.set_presence_upload_window('2099-11',null,true,'{}');raise exception 'TEST: stale bulk accepted';
+ exception when others then if sqlerrm not like 'Modalità modificata%' then raise;end if;end;
+ if exists(select 1 from public.presence_upload_windows where site='N148') then raise exception 'TEST: partial bulk update';end if;
+ begin insert into pg_temp.documents values('N153','2099-11','weekly','presenze','pending');raise exception 'TEST: weekly accepted';
+ exception when others then if sqlerrm not like 'Per il mese%solo il foglio mensile%' then raise;end if;end;
+ begin insert into pg_temp.documents values('N153','2099-11','replacement','presenze','pending');raise exception 'TEST: replacement accepted';
+ exception when others then if sqlerrm not like 'Per il mese%solo il foglio mensile%' then raise;end if;end;
+ begin insert into pg_temp.colleague_upload_intents values('2099-11','weekly','presenze');raise exception 'TEST: delegated weekly accepted';
+ exception when others then if sqlerrm not like 'Per il mese%solo il foglio mensile%' then raise;end if;end;
+ insert into pg_temp.colleague_upload_intents values('2099-11','final','presenze');
+ insert into pg_temp.documents values('N153','2099-11','final','presenze','pending');
+ insert into pg_temp.documents values('N148','2099-11','weekly','presenze','pending');
+ insert into pg_temp.documents values('N153','2099-12','weekly','presenze','pending');
+ insert into pg_temp.documents values('N153','2099-11','request','ferie','pending');
+ perform public.set_presence_upload_window('2099-11','N153',false,'{"N153":1}');
+ insert into pg_temp.documents values('N153','2099-11','weekly','presenze','pending');
+ begin insert into pg_temp.colleague_upload_intents values('2099-11','final','presenze');raise exception 'TEST: delegated monthly accepted in weekly mode';
+ exception when others then if sqlerrm not like 'Per il mese%settimanale%' then raise;end if;end;
+ update pg_temp.documents set review_status='verified' where stage='final';
+ if not exists(select 1 from pg_temp.documents where stage='final' and review_status='verified') then raise exception 'TEST: review of previous document blocked';end if;
+ perform public.set_presence_upload_window('2099-11',null,true,'{"N153":2}');
+ if (select count(*) from public.presence_upload_windows where month='2099-11' and final_only)<>3 then raise exception 'TEST: bulk did not update all CDC';end if;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub',(select id::text from public.profiles where role='worker' and active and site='N153' limit 1),true);
+set local role authenticated;
+do $$begin
+ if (select count(*) from public.presence_upload_windows where month='2099-11')<>1 then raise exception 'TEST: worker reads other CDC';end if;
+ begin perform public.set_presence_upload_window('2099-11','N153',false,'{"N153":3}');raise exception 'TEST: worker changed mode';
+ exception when others then if sqlerrm<>'Operazione riservata all’amministratore' then raise;end if;end;
+ begin update public.presence_upload_windows set final_only=false where site='N153';exception when others then if sqlstate<>'42501' then raise;end if;end;
+ if exists(select 1 from public.presence_upload_windows where not final_only) then raise exception 'TEST: worker bypassed RLS write';end if;
+ begin insert into pg_temp.documents values('N153','2099-11','weekly','presenze','pending');raise exception 'TEST: old worker client bypassed block';
+ exception when others then if sqlerrm not like 'Per il mese%solo il foglio mensile%' then raise;end if;end;
+ if has_function_privilege('authenticated','private.assert_presence_upload_mode(text,text,text,text)','execute') then raise exception 'TEST: private guard exposed';end if;
+end $$;
+reset role;
+select 'PASS: mutually exclusive modes, reopening, scope/month isolation, bulk atomicity, delegated uploads, old-client guard, preserved existing documents, RLS and admin-only writes' as checks;
+rollback;

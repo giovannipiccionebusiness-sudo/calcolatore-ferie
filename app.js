@@ -1,3 +1,4 @@
+import {createPresenceUploadMode,assertPresenceUploadMode} from './presence-upload-mode.js?v=151';
 import {createPresenceReminders} from './presence-reminders.js?v=149';
 import {isAuthorizationRequest,documentAction,documentStatus} from './document-workflow.js?v=147';
 import {createQuickPresence} from './quick-presence.js?v=149';
@@ -11,7 +12,7 @@ import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
 import './app-version.js?v=150';
-import {createColleagueUpload} from './colleague-upload.js?v=146';
+import {createColleagueUpload} from './colleague-upload.js?v=151';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
 import {setupPasswordRecovery} from './password-recovery.js?v=59';
@@ -22,7 +23,7 @@ import {setupOpenedPushNotice} from './push-open-notice.js?v=107';
 import {createAdminMessages} from './admin-messages.js?v=106';
 import {createPushControls} from './push-notifications.js?v=111';
 import {openDocumentCamera} from './live-camera.js?v=60';
-import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from './admin-menu.js?v=138';
+import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from './admin-menu.js?v=151';
 import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-menu.js?v=71';
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';
@@ -126,7 +127,7 @@ function showUploadProgress(text,percent=null,completed=false,failed=false){
  uploadStatusPanel.setAttribute('aria-busy',String(!completed&&!failed));
 }
 
-function showLogged(on){if(on)queueMicrotask(()=>document.dispatchEvent(new Event('app-session-ready')));accountMenu.refresh(on);if(!on){supervisor.clear();notificationReport.clear();resetAdminMenu();}queueMicrotask(()=>{if(!on){weekChanges.clear();dailyPresence.clear();adminShifts.clear();}supervisor.refresh();pushControls.refresh();adminMessages.refresh();notificationCenter.refresh();leaveCalculator.refresh();hourBudget.refresh();ocrPilot.refresh();presenceConsole.refresh();colleagueUpload.refresh();});if(!on)resetWorkerMenu();if(!on||profile?.role!=='admin'||!profile?.active){archive.clear();quickPresence.clear();automaticScans.clear();multiPage.clear();}$('authArea').classList.toggle('hidden',on);$('loggedArea').classList.toggle('hidden',!on);$('workerArea').classList.toggle('hidden',!on||!profile?.active||profile.role==='admin');$('adminArea').classList.toggle('hidden',!on||!profile?.active||profile.role!=='admin');}
+function showLogged(on){if(on)queueMicrotask(()=>document.dispatchEvent(new Event('app-session-ready')));accountMenu.refresh(on);if(!on){presenceUploadMode.clear();supervisor.clear();notificationReport.clear();resetAdminMenu();}queueMicrotask(()=>{if(!on){weekChanges.clear();dailyPresence.clear();adminShifts.clear();}supervisor.refresh();pushControls.refresh();adminMessages.refresh();notificationCenter.refresh();leaveCalculator.refresh();hourBudget.refresh();ocrPilot.refresh();presenceConsole.refresh();colleagueUpload.refresh();});if(!on)resetWorkerMenu();if(!on||profile?.role!=='admin'||!profile?.active){archive.clear();quickPresence.clear();automaticScans.clear();multiPage.clear();}$('authArea').classList.toggle('hidden',on);$('loggedArea').classList.toggle('hidden',!on);$('workerArea').classList.toggle('hidden',!on||!profile?.active||profile.role==='admin');$('adminArea').classList.toggle('hidden',!on||!profile?.active||profile.role!=='admin');}
 const passwordRecovery=setupPasswordRecovery({getClient:()=>authClient,onComplete:async()=>{session=null;profile=null;await reloadAccount();},notice:appNotice});
 async function boot(){if(!configured){$('setupAlert').textContent='Configurazione mancante: apri INSTALLAZIONE.md. I documenti NON vengono inviati.';showLogged(false);$('loginBtn').disabled=true;$('signupBtn').disabled=true;return}
  authClient=createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -264,7 +265,7 @@ async function restoreUploadState(){
  if(pendingDraft)$('month').value=pendingDraft.payload.month;
  await refreshWorker();
  if(saved&&!pendingDraft){
-  try{selectedUpload=validateUploadSelection(saved.stage);}catch{selectedUpload=null;}
+  try{selectedUpload=await validateUploadSelection(saved.stage);}catch{selectedUpload=null;}
   showCameraRetry(saved);
  }
  if(pendingDraft){showDocuments();renderUploadRecovery();}else await multiPage.restore(session.user.id);
@@ -273,7 +274,7 @@ const uploadButtons=['updateSheet','replaceSheet','finalSheet','uploadOther'];
 async function validateUploadSelection(a){
  if(!profile?.active||profile.role!=='worker')throw new Error('Accedi con un account lavoratore abilitato.');
  const weekly=['weekly','replacement'].includes(a),date=$('workerWeek').value,week=weekly?weeklyKey(date):null;
- const month=weekly?week.slice(0,7):$('month').value;
+ const month=weekly?(week?.slice(0,7)||''):$('month').value;
  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))throw new Error('Seleziona la fine della settimana o il mese di riferimento.');
  if(weekly&&(!week||!/^\d{4}-\d{2}-\d{2}$/.test(week)||new Date(week+'T12:00:00').getDay()!==5||date>weeklyEnd(saturdayWorker))){
   $('workerWeekChoice').focus();throw new Error('Seleziona la fine della settimana prevista dal tuo orario.');
@@ -286,6 +287,7 @@ async function validateUploadSelection(a){
  }
  const recent=matching.filter(d=>d.category==='presenze'&&['weekly','replacement'].includes(d.stage)&&d.week_ending===week).sort((a,b)=>b.created_at.localeCompare(a.created_at));
  if(a==='replacement'&&!recent.length)throw new Error('Nessun foglio per questa settimana da sostituire. Usa Aggiorna foglio presenze.');
+ await assertPresenceUploadMode(sb,{site:profile.site,month,stage:a,category:a==='request'?$('docType').value:'presenze'});
  return Object.freeze({stage:a,month,week,category:a==='request'?$('docType').value:'presenze',replaces:a==='replacement'?recent[0].id:null,note:a==='request'?$('docNote').value.trim():'',worker_id:session.user.id,site:profile.site});
 }
 async function pick(a){
@@ -339,6 +341,7 @@ async function sendUploadDraft(draft){
   const existing=await sb.from('documents').select('id').eq('id',draft.id).maybeSingle();
   if(existing.error)throw existing.error;
   if(!existing.data){
+   await assertPresenceUploadMode(sb,draft.payload);
    showUploadProgress('Invio foto · 0%',0);
    uploadProgressListener=percent=>showUploadProgress('Invio foto · '+percent+'%',percent);
    const {error:uploadError}=await sb.storage.from('private-documents').upload(draft.path,draft.file,{contentType:draft.file.type,upsert:false});
@@ -359,7 +362,7 @@ async function sendUploadDraft(draft){
   msg('Documento inviato correttamente. In attesa di verifica del responsabile.');await refreshWorker();revealWorkerTarget($('docList'));if(weekChanges.canOpen(draft.payload))completedWeek=draft.payload;
  }catch(e){
   showUploadProgress('Invio non completato. Premi Riprendi invio.',null,false,true);renderUploadRecovery();err(e);$('appMsg').scrollIntoView({behavior:'smooth',block:'center'});
- }finally{uploadProgressListener=null;uploading=false;uploadButtons.forEach(id=>$(id).disabled=false);}
+ }finally{uploadProgressListener=null;uploading=false;uploadButtons.forEach(id=>$(id).disabled=false);await presenceUploadMode.refreshWorker();}
  if(completedWeek)weekChanges.open(completedWeek).catch(e=>msg('Foglio caricato. Variazioni non ancora inserite: '+e.message));
 }
 async function previewArchiveOriginal(d){return openFile(d);}
@@ -655,10 +658,11 @@ const weekChanges=createWeekChanges({getClient:()=>sb,getSession:()=>session,get
 const dailyPresence=createDailyPresence({getClient:()=>sb,getSession:()=>session,getProfile:()=>profile,weekChanges,onError:err,onNoticeRefresh:()=>notificationCenter.refresh(true)});
 const notificationReport=createNotificationReport({getSession:()=>session,getProfile:()=>profile});
 const adminShifts=createAdminShifts({getClient:()=>sb,getSession:()=>session,getProfile:()=>profile});
+const presenceUploadMode=createPresenceUploadMode({client:()=>sb,getSession:()=>session,getProfile:()=>profile,isUploading:()=>uploading});
 const refreshWorkerBeforePresence=refreshWorker;
-refreshWorker=async function(){await refreshWorkerBeforePresence();if(profile?.active&&profile.role==='worker')await dailyPresence.refresh();};
+refreshWorker=async function(){await refreshWorkerBeforePresence();if(profile?.active&&profile.role==='worker'){await dailyPresence.refresh();await presenceUploadMode.refreshWorker();}else presenceUploadMode.clear();};
 const refreshAdminBeforePresence=refreshAdmin;
-refreshAdmin=async function(){await refreshAdminBeforePresence();if(adminAllowed()){await weekChanges.refreshAdmin({mount:$('adminOperations'),documents:docs,people,month:$('adminMonth').value,site:$('adminSite').value});await adminShifts.refresh({mount:$('adminOperations'),people,site:$('adminSite').value});await notificationReport.refresh({mount:$('adminOperations'),site:$('adminSite').value});refreshAdminMenu();}};
+refreshAdmin=async function(){await refreshAdminBeforePresence();if(adminAllowed()){await presenceUploadMode.refreshAdmin();await weekChanges.refreshAdmin({mount:$('adminOperations'),documents:docs,people,month:$('adminMonth').value,site:$('adminSite').value});await adminShifts.refresh({mount:$('adminOperations'),people,site:$('adminSite').value});await notificationReport.refresh({mount:$('adminOperations'),site:$('adminSite').value});refreshAdminMenu();}};
 const appReady=boot().catch(err);
 
 
