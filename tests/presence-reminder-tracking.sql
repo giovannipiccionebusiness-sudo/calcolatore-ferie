@@ -1,0 +1,24 @@
+select set_config('request.jwt.claim.sub',(select id::text from public.profiles where role='admin' and active limit 1),true);
+set local role authenticated;
+do $$declare w uuid; r jsonb; delivered record; actor uuid:=auth.uid();begin
+ select id into w from public.profiles where role='worker' and active and site='N153' limit 1;
+ if w is null then raise exception 'No fixture worker';end if;
+ r:=public.send_missing_presence_reminders('2099-11','2099-11-06','N153',array[w]);
+ if (r->>'saved')::int<>1 then raise exception 'TEST first send: %',r;end if;
+ r:=public.send_missing_presence_reminders('2099-11','2099-11-06','N153',array[w]);
+ if (r->>'saved')::int<>0 or (r->>'skipped')::int<>1 then raise exception 'TEST duplicate: %',r;end if;
+ select d.worker_id,d.month,d.week_ending into delivered from public.documents d join public.profiles p on p.id=d.worker_id where p.active and p.site='N153' and d.category='presenze' and d.stage='weekly' and d.week_ending is not null and d.review_status<>'rejected' limit 1;
+ if found then r:=public.send_missing_presence_reminders(delivered.month,delivered.week_ending::text,'N153',array[delivered.worker_id]);if (r->>'saved')::int<>0 then raise exception 'TEST already delivered solicited';end if;end if;
+ r:=public.send_missing_presence_reminders('2099-11','final','N153',array[w]);
+ if (r->>'saved')::int<>0 then raise exception 'TEST closed monthly sent';end if;
+ begin perform public.send_missing_presence_reminders('2099-11','2099-11-07','N153',array[w]);raise exception 'TEST invalid Friday accepted';exception when others then if sqlerrm not like 'Settimana non valida%' then raise;end if;end;
+ if jsonb_array_length(public.presence_service_notification_report((now() at time zone 'Europe/Rome')::date,'N153'))<1 then raise exception 'TEST report missing';end if;
+ perform set_config('request.jwt.claim.sub',w::text,true);
+ if exists(select 1 from public.presence_reminder_history) then raise exception 'TEST history leaked to worker';end if;
+ begin perform public.send_missing_presence_reminders('2099-11','2099-11-06','N153',array[w]);raise exception 'TEST worker sent reminder';exception when others then if sqlerrm not like 'Operazione riservata%' then raise;end if;end;
+ begin perform public.presence_service_notification_report(current_date,null);raise exception 'TEST worker read report';exception when others then if sqlerrm not like 'Operazione riservata%' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',actor::text,true);
+end $$;
+reset role;
+select 'PASS: missing-only queue, retry deduplication, closed mode excluded, valid period, admin authorization and worker RLS' as result;
+rollback;

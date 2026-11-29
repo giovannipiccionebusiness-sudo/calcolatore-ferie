@@ -1,18 +1,20 @@
-import {createPresenceUploadMode,assertPresenceUploadMode} from './presence-upload-mode.js?v=152';
-import {createPresenceReminders} from './presence-reminders.js?v=149';
+import {createPresenceOperations} from './presence-operations.js?v=153';
+import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
+import {createPresenceUploadMode,assertPresenceUploadMode} from './presence-upload-mode.js?v=153';
+import {createPresenceReminders} from './presence-reminders.js?v=153';
 import {isAuthorizationRequest,documentAction,documentStatus} from './document-workflow.js?v=147';
-import {createQuickPresence} from './quick-presence.js?v=149';
+import {createQuickPresence} from './quick-presence.js?v=153';
 import {createDriveOcrPilot} from './drive-ocr-ui.js?v=133';
 import {showDocument} from './document-viewer.js?v=133';
 import {downloadDocument} from './document-download.js?v=133';
-import {createNotificationReport} from './notification-report.js?v=98';
+import {createNotificationReport} from './notification-report.js?v=153';
 import {createSupervisor} from './supervisor.js?v=147';
 import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
 import './app-version.js?v=150';
-import {createColleagueUpload} from './colleague-upload.js?v=152';
+import {createColleagueUpload} from './colleague-upload.js?v=153';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
 import {setupPasswordRecovery} from './password-recovery.js?v=59';
@@ -20,10 +22,10 @@ import {createLeaveCalculator} from './leave-ui.js?v=136';
 import {createAccountMenu} from './account-menu.js?v=50';
 import {createNotificationCenter} from './notification-center.js?v=129';
 import {setupOpenedPushNotice} from './push-open-notice.js?v=107';
-import {createAdminMessages} from './admin-messages.js?v=106';
+import {createAdminMessages} from './admin-messages.js?v=153';
 import {createPushControls} from './push-notifications.js?v=111';
 import {openDocumentCamera} from './live-camera.js?v=60';
-import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from './admin-menu.js?v=152';
+import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from './admin-menu.js?v=153';
 import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-menu.js?v=71';
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';
@@ -127,7 +129,7 @@ function showUploadProgress(text,percent=null,completed=false,failed=false){
  uploadStatusPanel.setAttribute('aria-busy',String(!completed&&!failed));
 }
 
-function showLogged(on){if(on)queueMicrotask(()=>document.dispatchEvent(new Event('app-session-ready')));accountMenu.refresh(on);if(!on){presenceUploadMode.clear();supervisor.clear();notificationReport.clear();resetAdminMenu();}queueMicrotask(()=>{if(!on){weekChanges.clear();dailyPresence.clear();adminShifts.clear();}supervisor.refresh();pushControls.refresh();adminMessages.refresh();notificationCenter.refresh();leaveCalculator.refresh();hourBudget.refresh();ocrPilot.refresh();presenceConsole.refresh();colleagueUpload.refresh();});if(!on)resetWorkerMenu();if(!on||profile?.role!=='admin'||!profile?.active){archive.clear();quickPresence.clear();automaticScans.clear();multiPage.clear();}$('authArea').classList.toggle('hidden',on);$('loggedArea').classList.toggle('hidden',!on);$('workerArea').classList.toggle('hidden',!on||!profile?.active||profile.role==='admin');$('adminArea').classList.toggle('hidden',!on||!profile?.active||profile.role!=='admin');}
+function showLogged(on){if(on)queueMicrotask(()=>document.dispatchEvent(new Event('app-session-ready')));accountMenu.refresh(on);if(!on){presenceUploadMode.clear();presenceOperations.clear();supervisor.clear();notificationReport.clear();resetAdminMenu();}queueMicrotask(()=>{if(!on){weekChanges.clear();dailyPresence.clear();adminShifts.clear();}supervisor.refresh();pushControls.refresh();adminMessages.refresh();notificationCenter.refresh();leaveCalculator.refresh();hourBudget.refresh();ocrPilot.refresh();presenceConsole.refresh();colleagueUpload.refresh();});if(!on)resetWorkerMenu();if(!on||profile?.role!=='admin'||!profile?.active){archive.clear();quickPresence.clear();automaticScans.clear();multiPage.clear();}$('authArea').classList.toggle('hidden',on);$('loggedArea').classList.toggle('hidden',!on);$('workerArea').classList.toggle('hidden',!on||!profile?.active||profile.role==='admin');$('adminArea').classList.toggle('hidden',!on||!profile?.active||profile.role!=='admin');}
 const passwordRecovery=setupPasswordRecovery({getClient:()=>authClient,onComplete:async()=>{session=null;profile=null;await reloadAccount();},notice:appNotice});
 async function boot(){if(!configured){$('setupAlert').textContent='Configurazione mancante: apri INSTALLAZIONE.md. I documenti NON vengono inviati.';showLogged(false);$('loginBtn').disabled=true;$('signupBtn').disabled=true;return}
  authClient=createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -170,6 +172,7 @@ function finishLogout(message='Accesso terminato.'){
   clearCameraSelection();clearCameraRetry();pendingDraft=null;recoveryPanel?.remove();recoveryPanel=null;
   uploadStatusPanel?.remove();uploadStatusPanel=null;uploadBar=null;uploadStatusText=null;
   $('password').value='';$('accountName').textContent='';$('accountInfo').textContent='';
+  document.getElementById('uploadReceipt')?.remove();
   for(const id of ['pendingDocs','reviewedDocs','pendingUsers','auditList','deliveryList','docList','myNotifications','adminMobileReviews','adminMobileAuthorizations'])$(id)?.replaceChildren();
   showLogged(false);msg(message);$('tabDocs').click();$('authArea').scrollIntoView({behavior:'smooth',block:'center'});
 
@@ -246,7 +249,7 @@ function renderUploadRecovery(){
  recoveryPanel?.remove();recoveryPanel=null;
  if(!pendingDraft||profile?.id!==pendingDraft.worker_id)return;
  recoveryPanel=node('section',null,'card');
- recoveryPanel.append(node('h3','Foto pronta da inviare'),node('p','La foto selezionata è conservata temporaneamente su questo dispositivo. Puoi riprendere l’invio senza scattarla di nuovo.'));
+ recoveryPanel.append(node('h3','Foto pronta da inviare'),node('p',uploadReference(pendingDraft.payload,profile.full_name)),node('p','La foto selezionata è conservata temporaneamente su questo dispositivo. Puoi riprendere l’invio senza scattarla di nuovo.'));
  recoveryPanel.append(button('Riprendi invio',()=>sendUploadDraft(pendingDraft)),button('Elimina bozza',async()=>{
   if(uploading)return;
   await deleteUploadDraft(session.user.id).catch(()=>{});pendingDraft=null;renderUploadRecovery();msg('Bozza eliminata.');
@@ -342,6 +345,10 @@ async function sendUploadDraft(draft){
   if(existing.error)throw existing.error;
   if(!existing.data){
    await assertPresenceUploadMode(sb,draft.payload);
+   const candidates=await sb.from('documents').select('id,stage,category,week_ending,review_status,file_name').eq('worker_id',draft.worker_id).eq('month',draft.payload.month);if(candidates.error)throw candidates.error;
+   const duplicates=uploadDuplicates(candidates.data||[],draft.payload),warnings=await inspectUploadImage(draft.file),signature=duplicates.map(d=>d.id).sort().join(',')+'|'+warnings.join('|');
+   if(draft.preflightSignature!==signature){const message=uploadReference(draft.payload,profile.full_name)+(duplicates.length?'\nEsiste già un documento per questo periodo: stai inviando un ulteriore caricamento.':'')+(warnings.length?'\n'+warnings.join('\n'):'')+'\nConfermi il documento e il periodo?';if(!await appConfirm(message)){showUploadProgress('Foto conservata: riprendi l’invio oppure elimina la bozza.',null,false,true);renderUploadRecovery();return;}draft.preflightSignature=signature;await saveUploadDraft(draft).catch(()=>{});}
+   if(session?.user?.id!==draft.worker_id||!profile?.active)throw Error('Account cambiato.');
    showUploadProgress('Invio foto · 0%',0);
    uploadProgressListener=percent=>showUploadProgress('Invio foto · '+percent+'%',percent);
    const {error:uploadError}=await sb.storage.from('private-documents').upload(draft.path,draft.file,{contentType:draft.file.type,upsert:false});
@@ -359,7 +366,7 @@ async function sendUploadDraft(draft){
   await deleteUploadDraft(draft.worker_id).catch(()=>{});
   pendingDraft=null;clearCameraSelection();renderUploadRecovery();
   showUploadProgress('✓ Documento caricato correttamente · 100%',100,true);
-  msg('Documento inviato correttamente. In attesa di verifica del responsabile.');await refreshWorker();revealWorkerTarget($('docList'));if(weekChanges.canOpen(draft.payload))completedWeek=draft.payload;
+  msg('Documento inviato correttamente.');showUploadReceipt({mount:$('workerArea'),payload:draft.payload,name:profile.full_name,onOpen:()=>openFile(draft.payload)});await refreshWorker().catch(e=>msg('Documento inviato. Elenco non aggiornato: '+e.message));if(weekChanges.canOpen(draft.payload))completedWeek=draft.payload;
  }catch(e){
   showUploadProgress('Invio non completato. Premi Riprendi invio.',null,false,true);renderUploadRecovery();err(e);$('appMsg').scrollIntoView({behavior:'smooth',block:'center'});
  }finally{uploadProgressListener=null;uploading=false;uploadButtons.forEach(id=>$(id).disabled=false);await presenceUploadMode.refreshWorker();}
@@ -638,7 +645,8 @@ async function monthlyStatus(action,document_id){
 const adminAllowed=()=>!!session&&profile?.role==='admin'&&profile.active;
 const automaticScans=createAutoArchiveScanner({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openOriginal:previewArchiveOriginal,monthlyStatus,documentScanStatus,onMonthClosed:()=>refreshAdmin().then(()=>$('archiveRefresh').click()).catch(err)});
 const presenceReminders=createPresenceReminders({client:()=>sb,getSession:()=>session,allowed:adminAllowed,getWorkers:()=>people});
-const quickPresence=createQuickPresence({client:()=>sb,getSession:()=>session,allowed:adminAllowed,onReconnect:()=>reconnectDrive(),onWhatsAppReminder:presenceReminders.whatsapp,onPushReminder:presenceReminders.push});
+const quickPresence=createQuickPresence({client:()=>sb,getSession:()=>session,allowed:adminAllowed,onReconnect:()=>reconnectDrive(),onWhatsAppReminder:presenceReminders.whatsapp,onPushReminder:presenceReminders.push,onSummary:data=>presenceOperations.receive(data)});
+const presenceOperations=createPresenceOperations({client:()=>sb,getSession:()=>session,allowed:adminAllowed,quickPresence,getWorkers:()=>people});
 const archive=createWorkerArchive({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openFile,typeLabel,stageLabel,statusLabel,renderScan:automaticScans.render,onReset:automaticScans.clear,reviewDocument:review,authorizeDocument:authorize});
 const refreshAdminArchive=refreshAdmin;
 refreshAdmin=async function(){await refreshAdminArchive();if(adminAllowed()){await archive.setWorkers(people);quickPresence.setWorkers(people);if(adminAllowed()){refreshAdminMenu();adminMessages.refresh(people);notificationCenter.refresh(true);}}};
@@ -656,13 +664,13 @@ const pushControls=createPushControls({getSession:()=>session,mount:notification
 notificationCenter.setControls(pushControls);
 const weekChanges=createWeekChanges({getClient:()=>sb,getSession:()=>session,getProfile:()=>profile,onSaved:async mode=>{msg(mode==='day'?'Giornata salvata. La ritrovi nel riepilogo settimanale.':'Settimana confermata.');await dailyPresence.invalidate();await refreshWorker();}});
 const dailyPresence=createDailyPresence({getClient:()=>sb,getSession:()=>session,getProfile:()=>profile,weekChanges,onError:err,onNoticeRefresh:()=>notificationCenter.refresh(true)});
-const notificationReport=createNotificationReport({getSession:()=>session,getProfile:()=>profile});
+const notificationReport=createNotificationReport({getSession:()=>session,getProfile:()=>profile,getClient:()=>sb});
 const adminShifts=createAdminShifts({getClient:()=>sb,getSession:()=>session,getProfile:()=>profile});
-const presenceUploadMode=createPresenceUploadMode({client:()=>sb,getSession:()=>session,getProfile:()=>profile,isUploading:()=>uploading});
+const presenceUploadMode=createPresenceUploadMode({client:()=>sb,getSession:()=>session,getProfile:()=>profile,isUploading:()=>uploading,onAnnounce:scope=>{adminMessages.prepareMonthly(scope);openAdminSection('messages');}});
 const refreshWorkerBeforePresence=refreshWorker;
 refreshWorker=async function(){await refreshWorkerBeforePresence();if(profile?.active&&profile.role==='worker'){await dailyPresence.refresh();await presenceUploadMode.refreshWorker();}else presenceUploadMode.clear();};
 const refreshAdminBeforePresence=refreshAdmin;
-refreshAdmin=async function(){await refreshAdminBeforePresence();if(adminAllowed()){await presenceUploadMode.refreshAdmin();await weekChanges.refreshAdmin({mount:$('adminOperations'),documents:docs,people,month:$('adminMonth').value,site:$('adminSite').value});await adminShifts.refresh({mount:$('adminOperations'),people,site:$('adminSite').value});await notificationReport.refresh({mount:$('adminOperations'),site:$('adminSite').value});refreshAdminMenu();}};
+refreshAdmin=async function(){await refreshAdminBeforePresence();if(adminAllowed()){await presenceUploadMode.refreshAdmin();await weekChanges.refreshAdmin({mount:$('adminOperations'),documents:docs,people,month:$('adminMonth').value,site:$('adminSite').value});await adminShifts.refresh({mount:$('adminOperations'),people,site:$('adminSite').value});await notificationReport.refresh({mount:$('adminOperations'),site:$('adminSite').value});refreshAdminMenu();await presenceOperations.refresh();}};
 const appReady=boot().catch(err);
 
 

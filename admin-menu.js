@@ -138,3 +138,5 @@ export function refreshAdminMenu(){
  updatePriorities();applyView();
 }
 
+
+export function mountAdminHomeWidget(widget){if(!root)setup();if(root&&widget.parentElement!==home)home.insertBefore(widget,priorities);}

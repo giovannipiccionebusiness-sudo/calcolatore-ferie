@@ -1,5 +1,5 @@
 export function notificationStatus(row){
- if(row.push.sent)return {key:'sent',label:'Push inviato',detail:row.push.failed?'Invio riuscito su almeno un dispositivo; altri invii falliti.':'Accettato dal servizio push; la visualizzazione sul telefono non è verificabile.'};
+ if(row.push.sent)return {key:'sent',label:'Accettato dal servizio push',detail:row.push.failed?'Invio riuscito su almeno un dispositivo; altri invii falliti.':'Accettato dal servizio push; la visualizzazione sul telefono non è verificabile.'};
  if(row.push.pending)return {key:'pending',label:'Invio in corso',detail:'Il servizio sta elaborando l’avviso.'};
  if(row.push.failed)return {key:'failed',label:'Invio fallito',detail:'Far aprire al lavoratore Campanella → Avvisi sul telefono e ripristinare gli avvisi.'};
  if(!row.devices)return {key:'no_device',label:'Nessun telefono registrato',detail:row.notice_at?'Promemoria disponibile nell’app. Attivare gli avvisi sul telefono.':'Attivare gli avvisi sul telefono per ricevere i prossimi promemoria.'};

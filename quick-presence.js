@@ -6,7 +6,7 @@ import {downloadDocument} from './document-download.js?v=133';
 import {rosterRows,presenceFiles,consultationKey,weeksForMonth,weekLabel,weekKey} from './quick-presence-core.js?v=142';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
 const btn=(text,fn)=>{const b=el('button',text);b.type='button';b.className='doc-button outline';b.onclick=fn;return b;};
-export function createQuickPresence({client,getSession,allowed,onReconnect,onWhatsAppReminder=null,onPushReminder=null}){
+export function createQuickPresence({client,getSession,allowed,onReconnect,onWhatsAppReminder=null,onPushReminder=null,onSummary=()=>{}}){
  const panel=el('section');panel.id='quickPresence';panel.className='card qp-panel';panel.hidden=true;
  const title=el('h2','Consultazione rapida presenze'),filters=el('div'),month=el('input'),cdc=el('select'),period=el('select'),search=el('input'),list=el('div'),status=el('p'),open=btn('Apri primo foglio',()=>openWorker(0));
  month.type='month';month.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date()).slice(0,7);search.type='search';search.placeholder='Cerca cognome o matricola';filters.className='qp-filters';
@@ -44,6 +44,7 @@ export function createQuickPresence({client,getSession,allowed,onReconnect,onWha
  function render(){const people=visible(),scope=scoped();list.replaceChildren();counters.replaceChildren();open.disabled=!loaded||!people.length;
  if(loaded)for(const [value,label]of [['all','Tutti'],['pending','Da consultare'],['done','Consultati'],['missing','Foglio mancante']]){const count=value==='all'?scope.length:scope.filter(p=>state(p)===value).length,b=btn(label+' · '+count,()=>{stateFilter.value=value;closeView();render();});b.setAttribute('aria-pressed',String(stateFilter.value===value));counters.append(b);}
  for(const p of people){const file=filesFor(p)[0],kind=state(p),b=btn('',()=>openWorker(visible().findIndex(x=>x.id===p.id))),badge=el('span',kind==='missing'?'✕ Foglio mancante':kind==='done'?'✓ Consultato':'◷ Da consultare');badge.className='qp-status qp-status-'+kind;const name=el('strong',p.label),info=el('small',(p.matricola||'Matricola non associata')+' · '+p.site+(file?' · '+(file.stage==='final'?'Definitivo':'Settimana '+periodText()):''));info.className='qp-worker-info';b.append(name,el('br'),badge,info);b.classList.toggle('qp-current',p.id===selection);const record=employmentFor(p,employment),row=el('article');row.className='qp-person-row';if(record?.last_day)info.append(el('span',' · Cessazione: '+new Date(record.last_day+'T12:00:00Z').toLocaleDateString('it-IT',{timeZone:'UTC'})));const manage=btn(record?.last_day?'Modifica / annulla cessazione':'Segna come cessato',()=>editEmployment(p));manage.className='qp-employment-button';row.append(b,manage);list.append(row);}
+ onSummary({loaded,month:month.value,site:cdc.value,period:period.value,missing:scope.filter(p=>state(p)==='missing'),pending:scope.filter(p=>state(p)==='pending'),done:scope.filter(p=>state(p)==='done')});
  status.textContent=loaded?periodText()+' · '+people.length+' lavoratori visualizzati · '+scope.filter(p=>state(p)==='done').length+' consultati, '+scope.filter(p=>state(p)==='pending').length+' da consultare, '+scope.filter(p=>state(p)==='missing').length+' con foglio mancante.':'';if(loaded&&!people.length)list.append(el('p','Nessun lavoratore per questo filtro.'));
  }
  function closeView(){viewEpoch++;if(dialog?.open)dialog.close();dialog=null;}
@@ -86,5 +87,5 @@ export function createQuickPresence({client,getSession,allowed,onReconnect,onWha
  if(choices.open)fillHistory();await viewing;
  }
  employmentFilter.onchange=()=>{closeView();render();};period.onchange=()=>{closeView();render();};month.onchange=()=>{updatePeriods();generation++;closeView();loaded=false;docs=[];render();load();};stateFilter.onchange=()=>{closeView();render();};cdc.onchange=search.oninput=()=>{closeView();render();};
- return {clear,setWorkers(workers){if(!allowed()){clear();return;}if(owner&&owner!==getSession()?.user.id)clear();accounts=workers.filter(p=>p.role==='worker');panel.hidden=false;},load};
+ return {clear,async selectScope({month:chosenMonth,site='',period:chosenPeriod,filter='all',reload=false}){const changed=month.value!==chosenMonth;month.value=chosenMonth;if(changed)updatePeriods();if(chosenPeriod)period.value=chosenPeriod;search.value='';employmentFilter.value='active';stateFilter.value=filter;if(changed||!loaded||reload)await load();cdc.value=site;render();return loaded;},setWorkers(workers){if(!allowed()){clear();return;}if(owner&&owner!==getSession()?.user.id)clear();accounts=workers.filter(p=>p.role==='worker');panel.hidden=false;},load};
 }
