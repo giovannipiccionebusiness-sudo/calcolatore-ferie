@@ -1,5 +1,5 @@
 import {detectScanFrame} from './scan-frame.js?v=159';
-import {autoScanPhoto} from './auto-scan.js?v=159';
+import {autoScanPhoto} from './auto-scan.js?v=160';
 let pdfLibrary;
 export const requestsPdfName=site=>'RICHIESTE L104 - CDC '+site+'.pdf';
 // JPEG pages only: sources stay in the private archive and are never modified.

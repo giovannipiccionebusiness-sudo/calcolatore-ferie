@@ -1,4 +1,4 @@
-import {createDocumentEmail} from './document-email.js?v=159';
+import {createDocumentEmail} from './document-email.js?v=160';
 import {createPresenceOperations} from './presence-operations.js?v=156';
 import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
 import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=154';
@@ -31,7 +31,7 @@ import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-men
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';
 import {createWorkerArchive} from './archive.js?v=147';
-import {createAutoArchiveScanner} from './auto-scan.js?v=159';
+import {createAutoArchiveScanner} from './auto-scan.js?v=160';
 import {saveUploadDraft,readUploadDraft,deleteUploadDraft} from './upload-draft.js?v=35';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.10';
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from './config.js';
