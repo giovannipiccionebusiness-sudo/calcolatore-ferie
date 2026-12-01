@@ -1,4 +1,4 @@
-import {validEmail,cleanEmailFileName} from './document-email-core.js?v=157';
+import {validEmail,cleanEmailFileName} from './document-email-core.js?v=158';
 function base64(bytes){let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(binary);}
 const wrapped=bytes=>base64(bytes).match(/.{1,76}/g)?.join('\r\n')||'';
 function encodedHeader(value){const words=[];let word='';for(const char of value){if(new TextEncoder().encode(word+char).length>42){words.push('=?UTF-8?B?'+base64(new TextEncoder().encode(word))+'?=');word='';}word+=char;}if(word)words.push('=?UTF-8?B?'+base64(new TextEncoder().encode(word))+'?=');return words.join('\r\n ');}
