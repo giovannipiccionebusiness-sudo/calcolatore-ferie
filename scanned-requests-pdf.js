@@ -1,4 +1,5 @@
-import {autoScanPhoto} from './auto-scan.js?v=133';
+import {detectScanFrame} from './scan-frame.js?v=159';
+import {autoScanPhoto} from './auto-scan.js?v=159';
 let pdfLibrary;
 export const requestsPdfName=site=>'RICHIESTE L104 - CDC '+site+'.pdf';
 // JPEG pages only: sources stay in the private archive and are never modified.
@@ -11,7 +12,7 @@ export function scannedPdfWriter(title){
 }
 async function readPdf(blob){pdfLibrary??=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs').catch(e=>{pdfLibrary=null;throw e;});const library=await pdfLibrary;library.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';return library.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false});}
 async function renderedPage(page){const base=page.getViewport({scale:1}),viewport=page.getViewport({scale:Math.min(3,2200/Math.max(base.width,base.height))}),canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);try{const ctx=canvas.getContext('2d');await page.render({canvasContext:ctx,viewport,background:'white'}).promise;const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.95));if(!blob)throw Error('Pagina PDF non leggibile.');return blob;}finally{canvas.width=canvas.height=1;page.cleanup?.();}}
-export async function combineScannedRequests({documents,site,load,guard=()=>{},onProgress=()=>{},scan=autoScanPhoto,openPdf=readPdf,renderPage=renderedPage}){
+export async function combineScannedRequests({documents,site,load,guard=()=>{},onProgress=()=>{},scan=blob=>autoScanPhoto(blob,{cornerDetector:detectScanFrame}),openPdf=readPdf,renderPage=renderedPage}){
  if(!['N148','N153','N154'].includes(site)||!documents.length)throw Error('Seleziona CDC e documenti.');const writer=scannedPdfWriter(requestsPdfName(site).replace(/\.pdf$/,'')),uncertain=[];
  async function append(blob,doc,page,checkBorders){guard();const result=await scan(blob);guard();const bytes=new Uint8Array(await result.file.arrayBuffer());guard();writer.addPage({bytes,width:result.width,height:result.height});if(checkBorders&&!result.cropped)uncertain.push({id:doc.id,page,pdfPage:writer.pageCount,name:doc.file_name});await new Promise(r=>setTimeout(r,0));guard();}
  for(let index=0;index<documents.length;index++){const doc=documents[index];guard();onProgress({document:index+1,total:documents.length,page:1,pages:null});const blob=await load(doc);guard();const signature=new Uint8Array(await blob.slice(0,5).arrayBuffer()),pdf=blob.type==='application/pdf'||/\.pdf$/i.test(doc.file_name||'')||String.fromCharCode(...signature)==='%PDF-';

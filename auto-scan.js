@@ -5,11 +5,11 @@ import {cleanPaper} from './paper-clean.js?v=35';
 import {edgePaper} from './edge-crop.js?v=35';
 import {detectPaper,warpImage} from './scanner-core.js?v=35';
 // Colour-preserving deterministic processing. No generated text or OCR.
-export async function autoScanPhoto(blob){
+export async function autoScanPhoto(blob,{cornerDetector=null}={}){
  let image;const url=URL.createObjectURL(blob);
  try{if(typeof createImageBitmap==='function')image=await createImageBitmap(blob,{resizeWidth:1400,resizeQuality:'high'});else{image=new Image();image.src=url;await image.decode();}
   const src=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(image.width,image.height));src.width=Math.round(image.width*scale);src.height=Math.round(image.height*scale);const ctx=src.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,src.width,src.height);ctx.drawImage(image,0,0,src.width,src.height);
-  const small=document.createElement('canvas');small.width=320;small.height=Math.max(1,Math.round(src.height/src.width*320));small.getContext('2d').drawImage(src,0,0,small.width,small.height);const pixelsSmall=small.getContext('2d').getImageData(0,0,small.width,small.height),edge=edgePaper(pixelsSmall);const found=edge?.sleeve?edge:detectPaper(pixelsSmall);
+  const small=document.createElement('canvas');small.width=320;small.height=Math.max(1,Math.round(src.height/src.width*320));small.getContext('2d').drawImage(src,0,0,small.width,small.height);const pixelsSmall=small.getContext('2d').getImageData(0,0,small.width,small.height),edge=cornerDetector?null:edgePaper(pixelsSmall);const found=cornerDetector?cornerDetector(pixelsSmall):(edge?.sleeve?edge:detectPaper(pixelsSmall));
   const points=found.points.map(p=>({x:p.x/small.width*src.width,y:p.y/small.height*src.height}));
   // A page may touch one or more photo edges. The detector validates the shape;
   // do not reject it solely because a corner lies on the image border.
