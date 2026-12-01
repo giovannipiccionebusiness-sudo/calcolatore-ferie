@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const sections=[
+ ['documentemail','Invio Legge 104 via email','✉','Moduli del mese e destinatario per CDC','#documentEmail'],
  ['uploadmode','Caricamento fogli presenze','▤','Settimanale o mensile definitivo','#presenceUploadMode'],
  ['quickpresence','Consultazione rapida presenze','▤','Fogli per cognome, CDC e mese','#quickPresence'],
  ['ocr','Confronto fogli OCR','▤','Prova assistita · Donatello Annunziata','#driveOcrPilot'],
@@ -26,7 +27,7 @@ function panels(key){const def=sections.find(s=>s[0]===key);return def?[...new S
 function applyView(){
  if(!root)return;
  root.dataset.adminView=active;home.hidden=active!=='home';workspace.hidden=active==='home';
- scope.hidden=!['home','documents','declarations','workers','shifts','missing','deliveries','uploadmode'].includes(active);
+ scope.hidden=!['home','documents','declarations','workers','shifts','missing','deliveries','uploadmode','documentemail'].includes(active);
  const anchor=active==='home'?priorities:workspace.querySelector('.admin-unavailable'),parent=active==='home'?home:workspace;if(scope.parentElement!==parent)parent.insertBefore(scope,anchor);
  const month=$('adminMonth').value;const date=/^\d{4}-\d{2}$/.test(month)?new Date(month+'-01T12:00:00').toLocaleDateString('it-IT',{month:'long',year:'numeric'}):'Seleziona mese';scopeLabel.textContent=date+' · '+($('adminSite').value||'Tutti i CDC');
  for(const card of [...root.children])card.classList.remove('admin-workspace-visible');
@@ -108,7 +109,7 @@ function setup(){
  hub=el('section',null,'admin-hub');home=el('div');const heading=el('h2','Il tuo pannello');heading.tabIndex=-1;home.append(heading,el('p','Scegli cosa vuoi consultare.'));priorities=el('div',null,'admin-priorities');home.append(priorities);
  const areas=[
  ['Presenze e budget','Ore lavorate, supplementare e costi',['quickpresence','presence','sitebudget','declarations','ocr']],
- ['Documenti e ferie','Richieste, saldi e consegne',['documents','balances','deliveries']],
+ ['Documenti e ferie','Richieste, saldi e consegne',['documents','balances','deliveries','documentemail']],
  ['Lavoratori e turni','Anagrafiche e organizzazione del servizio',['workers','shifts']],
  ['Comunicazioni','Messaggi, promemoria e notifiche',['messages','notifications','missing']],
  ['Archivi e storico','Documenti salvati e attività svolte',['drive','audit']]
