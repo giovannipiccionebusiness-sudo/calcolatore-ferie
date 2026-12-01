@@ -1,6 +1,6 @@
 import {createPresenceOperations} from './presence-operations.js?v=153';
 import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
-import {createPresenceUploadMode,assertPresenceUploadMode} from './presence-upload-mode.js?v=153';
+import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=154';
 import {createPresenceReminders} from './presence-reminders.js?v=153';
 import {isAuthorizationRequest,documentAction,documentStatus} from './document-workflow.js?v=147';
 import {createQuickPresence} from './quick-presence.js?v=153';
@@ -14,7 +14,7 @@ import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
 import './app-version.js?v=150';
-import {createColleagueUpload} from './colleague-upload.js?v=153';
+import {createColleagueUpload} from './colleague-upload.js?v=154';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
 import {setupPasswordRecovery} from './password-recovery.js?v=59';
@@ -58,7 +58,7 @@ renderWorkerWeekChoices();
 function weeklyEnd(saturday,now=new Date()){
  const [y,m,d]=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(now).split('-').map(Number);
  const day=new Date(Date.UTC(y,m-1,d,12));
- day.setUTCDate(day.getUTCDate()-(day.getUTCDay()-(saturday?6:5)+7)%7);
+ day.setUTCDate(day.getUTCDate()-(day.getUTCDay()-5+7)%7);
  return day.toISOString().slice(0,10);
 }
 async function loadWeeklyEnd(){
@@ -71,13 +71,8 @@ async function loadWeeklyEnd(){
  $('workerWeek').value=weeklyEnd(saturdayWorker);
  renderWorkerWeekChoices();
 }
-function weeklyKey(date){
- if(!saturdayWorker||!date)return date;
- const day=new Date(date+'T12:00:00Z');
- if(day.getUTCDay()!==6)return '';
- day.setUTCDate(day.getUTCDate()-1);
- return day.toISOString().slice(0,10);
-}
+function weeklyKey(date){return date||'';}
+
 function msg(t){$('appMsg').textContent=t}
 function err(e){
  const text=e?.message||String(e);
@@ -261,7 +256,7 @@ async function restoreUploadState(){
  const saved=readCameraSelection(session.user.id);
  pendingDraft=await readUploadDraft(session.user.id).catch(()=>null);
  if(saved){
-  $('month').value=saved.month;$('workerWeek').value=saved.week&&saturdayWorker?new Date(Date.parse(saved.week+'T12:00:00Z')+86400000).toISOString().slice(0,10):saved.week||'';
+  $('month').value=saved.month;$('workerWeek').value=saved.week||'';
   renderWorkerWeekChoices();
   if(saved.stage==='request'){$('docType').value=saved.category;$('docNote').value=saved.note||'';}
  }
@@ -277,7 +272,7 @@ const uploadButtons=['updateSheet','replaceSheet','finalSheet','uploadOther'];
 async function validateUploadSelection(a){
  if(!profile?.active||profile.role!=='worker')throw new Error('Accedi con un account lavoratore abilitato.');
  const weekly=['weekly','replacement'].includes(a),date=$('workerWeek').value,week=weekly?weeklyKey(date):null;
- const month=weekly?(week?.slice(0,7)||''):$('month').value;
+ const month=weekly?(week?.slice(0,7)||''):a==='final'?(await readPresenceUploadWindow(sb,profile.site)).month:$('month').value;
  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))throw new Error('Seleziona la fine della settimana o il mese di riferimento.');
  if(weekly&&(!week||!/^\d{4}-\d{2}-\d{2}$/.test(week)||new Date(week+'T12:00:00').getDay()!==5||date>weeklyEnd(saturdayWorker))){
   $('workerWeekChoice').focus();throw new Error('Seleziona la fine della settimana prevista dal tuo orario.');
@@ -290,7 +285,7 @@ async function validateUploadSelection(a){
  }
  const recent=matching.filter(d=>d.category==='presenze'&&['weekly','replacement'].includes(d.stage)&&d.week_ending===week).sort((a,b)=>b.created_at.localeCompare(a.created_at));
  if(a==='replacement'&&!recent.length)throw new Error('Nessun foglio per questa settimana da sostituire. Usa Aggiorna foglio presenze.');
- await assertPresenceUploadMode(sb,{site:profile.site,month,stage:a,category:a==='request'?$('docType').value:'presenze'});
+ await assertPresenceUploadMode(sb,{site:profile.site,month,stage:a,week,category:a==='request'?$('docType').value:'presenze'});
  return Object.freeze({stage:a,month,week,category:a==='request'?$('docType').value:'presenze',replaces:a==='replacement'?recent[0].id:null,note:a==='request'?$('docNote').value.trim():'',worker_id:session.user.id,site:profile.site});
 }
 async function pick(a){
@@ -440,21 +435,8 @@ async function authorize(d,status){
  }catch(e){err(e)}finally{authorizing.delete(d.id)}
 }
 
-function renderWorkerWeekChoices(){
- const selected=$('workerWeek').value;
- const choice=$('workerWeekChoice');
- const end=weeklyEnd(saturdayWorker);
- const date=new Date(end+'T12:00:00Z');
- const dates=[];
- for(let i=0;i<104;i++){
-  dates.push(date.toISOString().slice(0,10));
-  date.setUTCDate(date.getUTCDate()-7);
- }
- if(selected&&!dates.includes(selected)&&reminderWeekRange(weeklyKey(selected)))dates.push(selected);
- choice.replaceChildren(...dates.map(value=>new Option(reminderWeekRange(weeklyKey(value)),value)));
- choice.value=dates.includes(selected)?selected:end;
- $('workerWeek').value=choice.value;
-}
+function renderWorkerWeekChoices(){const end=weeklyEnd(false);$('workerWeekChoice').replaceChildren(new Option(reminderWeekRange(end),end));$('workerWeekChoice').value=end;$('workerWeek').value=end;}
+
 function reminderWeekRange(value){
  if(!value)return '';
  const end=new Date(value+'T12:00:00Z');
