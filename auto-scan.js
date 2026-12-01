@@ -1,4 +1,4 @@
-import {detectScanFrame} from './scan-frame.js?v=159';
+import {detectScanFrame} from './scan-frame.js?v=166';
 import {showDocument} from './document-viewer.js?v=165';
 import {downloadDocument} from './document-download.js?v=133';
 import {scanPDF} from './pdf-scan.js?v=35';
