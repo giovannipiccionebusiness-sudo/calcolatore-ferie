@@ -1,5 +1,5 @@
 import {detectScanFrame} from './scan-frame.js?v=159';
-import {showDocument} from './document-viewer.js?v=133';
+import {showDocument} from './document-viewer.js?v=165';
 import {downloadDocument} from './document-download.js?v=133';
 import {scanPDF} from './pdf-scan.js?v=35';
 import {cleanPaper} from './paper-clean.js?v=35';

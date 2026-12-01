@@ -1,4 +1,4 @@
-import {showDocument} from './document-viewer.js?v=133';
+import {showDocument} from './document-viewer.js?v=165';
 import {downloadDocument} from './document-download.js?v=133';
 import {inlineVerification} from './presence-inline-core.js?v=112';
 import {declarationNote} from './presence-draft-core.js?v=100';
