@@ -1,4 +1,4 @@
-import {canReclassify} from './document-classification.js?v=161';
+import {canReclassify} from './document-classification.js?v=162';
 import {documentAction,documentStatus} from './document-workflow.js?v=147';
 import {downloadDocument} from './document-download.js?v=133';
 // Private, read-only worker archive. Supabase RLS remains authoritative.

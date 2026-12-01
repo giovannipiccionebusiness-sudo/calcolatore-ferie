@@ -1,4 +1,4 @@
-import {canReclassify,chooseDocumentSection} from './document-classification.js?v=161';
+import {canReclassify,chooseDocumentSection} from './document-classification.js?v=162';
 import {createDocumentEmail} from './document-email.js?v=160';
 import {createPresenceOperations} from './presence-operations.js?v=156';
 import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
@@ -31,8 +31,8 @@ import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from '
 import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-menu.js?v=71';
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';
-import {createWorkerArchive} from './archive.js?v=161';
-import {createAutoArchiveScanner} from './auto-scan.js?v=160';
+import {createWorkerArchive} from './archive.js?v=162';
+import {createAutoArchiveScanner} from './auto-scan.js?v=162';
 import {saveUploadDraft,readUploadDraft,deleteUploadDraft} from './upload-draft.js?v=35';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.10';
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from './config.js';
@@ -410,8 +410,8 @@ function documentMessage(d,event,status,reason=''){
 }
 
 async function reclassifyDocument(d){
- const changed=await chooseDocumentSection(d,{allowed:adminAllowed,save:async(document,category)=>{
-  const {data,error}=await sb.rpc('reclassify_document',{p_document:document.id,p_category:category,p_expected_version:document.classification_version??1,p_expected_review:document.review_status,p_expected_authorization:document.authorization});
+ const changed=await chooseDocumentSection(d,{allowed:adminAllowed,save:async(document,category,metadata)=>{
+  const {data,error}=await sb.rpc('reclassify_document_full',{p_document:document.id,p_category:category,p_stage:metadata.stage,p_week_ending:metadata.week_ending,p_expected_version:document.classification_version??1,p_expected_review:document.review_status,p_expected_authorization:document.authorization});
   if(error)throw error;if(!data||data.category!==category)throw Error('Spostamento non salvato. Aggiorna e riprova.');
  }});
  if(changed){await refreshAdmin();await notificationCenter.refresh(true);msg('Documento spostato nella sezione corretta, in attesa di gestione.');}

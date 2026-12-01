@@ -30,6 +30,7 @@ export function createAutoArchiveScanner({client,getSession,allowed,openOriginal
  function render(d,container){
   const box=node('div');box.className='auto-scan';container.append(box);
   const original=node('button','Apri originale');original.className='doc-link';original.type='button';original.onclick=()=>{if(allowed())openOriginal(d);};
+  if(d.category==='presenze'&&d.stage==='final'&&(d.classification_version??1)>1&&d.review_status!=='verified'){box.append(node('small','Foglio spostato nelle presenze: verifica il documento prima dell’archiviazione mensile. Originale conservato.'),original);return;}
   if(d.category==='presenze'&&d.stage!=='final'){box.append(node('small','Aggiornamento settimanale: si conserva solo l’originale fino alla chiusura mensile.'),original);return;}
   const monthly=d.category==='presenze'&&d.stage==='final',pdf=/\.pdf$/i.test(d.file_path||d.file_name);
   if(!/\.(jpe?g|png|webp)$/i.test(d.file_path||d.file_name)&&!pdf){box.append(node('small','Formato non elaborabile: originale conservato.'),original);return;}

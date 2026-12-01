@@ -2,12 +2,19 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const {document}=parseHTML('<html><body></body></html>');
 const proto=Object.getPrototypeOf(document.createElement('dialog'));proto.showModal=function(){this.open=true;};proto.close=function(){this.open=false;this.dispatchEvent(new document.defaultView.Event('close'));};
 const ctx={document,Object,Promise};vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../document-classification.js','utf8').replace(/\bexport /g,'')+';globalThis.choose=chooseDocumentSection;globalThis.can=canReclassify',ctx);
-const d={id:'fixture',category:'ferie',stage:'request',authorization:'approved',review_status:'verified',classification_version:2};
+const d={id:'fixture',category:'ferie',stage:'request',authorization:'approved',review_status:'verified',month:'2026-11',classification_version:2};
 const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
- assert(ctx.can(d));assert(!ctx.can({...d,category:'presenze',stage:'final'}));let calls=[];
+ assert(ctx.can(d));assert(ctx.can({...d,category:'presenze',stage:'final'}));let calls=[];
  let result=ctx.choose(d,{allowed:()=>true,save:async(...args)=>calls.push(args)});let dialog=document.querySelector('dialog');assert(dialog.textContent.includes('senza autorizzazione o verifica automatica'));const options=[...dialog.querySelectorAll('option')];assert(!options.some(o=>o.value==='ferie'));assert(options.some(o=>o.value==='legge104'));dialog.querySelector('select').querySelector('[value="legge104"]').selected=true;await dialog.querySelectorAll('button')[1].onclick();assert.equal(await result,true);assert.equal(calls.length,1);assert.equal(calls[0][1],'legge104');assert.equal(d.authorization,'approved');assert(!document.querySelector('dialog'));
  result=ctx.choose(d,{allowed:()=>true,save:async()=>{throw Error('Documento modificato');}});dialog=document.querySelector('dialog');await dialog.querySelectorAll('button')[1].onclick();assert.match(dialog.textContent,/Documento modificato/);assert(!dialog.querySelector('select').disabled);dialog.querySelector('button').onclick();assert.equal(await result,false);
+ result=ctx.choose(d,{allowed:()=>true,save:async(...args)=>calls.push(args)});dialog=document.querySelector('dialog');
+ dialog.querySelector('[aria-label="Sezione corretta"] option[value="presenze"]').selected=true;dialog.querySelector('[aria-label="Sezione corretta"]').onchange();
+ await dialog.querySelectorAll('button')[1].onclick();assert.match(dialog.textContent,/Scegli il tipo di foglio e la settimana/);
+ dialog.querySelector('[aria-label="Tipo di foglio presenze"] option[value="weekly"]').selected=true;
+ const weeks=[...dialog.querySelectorAll('[aria-label="Settimana di riferimento"] option')].filter(o=>o.value);assert.equal(weeks.length,4);assert(weeks.every(o=>o.value.startsWith('2026-11-')));weeks[0].selected=true;
+ await dialog.querySelectorAll('button')[1].onclick();assert.equal(await result,true);assert.equal(calls.at(-1)[1],'presenze');assert.equal(calls.at(-1)[2].stage,'weekly');assert.equal(calls.at(-1)[2].week_ending,'2026-11-06');
+ result=ctx.choose({...d,category:'presenze',stage:'weekly'},{allowed:()=>true,save:async(...args)=>calls.push(args)});dialog=document.querySelector('dialog');dialog.querySelector('[aria-label="Sezione corretta"] option[value="rol"]').selected=true;await dialog.querySelectorAll('button')[1].onclick();assert.equal(await result,true);assert.equal(calls.at(-1)[2].stage,'request');assert.equal(calls.at(-1)[2].week_ending,null);
  assert.equal(await ctx.choose(d,{allowed:()=>false,save:()=>{throw Error('forbidden')}}),false);assert(!document.querySelector('dialog'));
  console.log('PASS classification: approved requests can move, correct categories, no implicit decision, stale/error recovery, admin guard and cancel');
 })().catch(e=>{console.error(e);process.exit(1)});
