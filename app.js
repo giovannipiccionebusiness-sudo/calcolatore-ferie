@@ -1,3 +1,4 @@
+import {canReclassify,chooseDocumentSection} from './document-classification.js?v=161';
 import {createDocumentEmail} from './document-email.js?v=160';
 import {createPresenceOperations} from './presence-operations.js?v=156';
 import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
@@ -9,7 +10,7 @@ import {createDriveOcrPilot} from './drive-ocr-ui.js?v=133';
 import {showDocument} from './document-viewer.js?v=133';
 import {downloadDocument} from './document-download.js?v=133';
 import {createNotificationReport} from './notification-report.js?v=153';
-import {createSupervisor} from './supervisor.js?v=147';
+import {createSupervisor} from './supervisor.js?v=161';
 import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
@@ -30,7 +31,7 @@ import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from '
 import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-menu.js?v=71';
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';
-import {createWorkerArchive} from './archive.js?v=147';
+import {createWorkerArchive} from './archive.js?v=161';
 import {createAutoArchiveScanner} from './auto-scan.js?v=160';
 import {saveUploadDraft,readUploadDraft,deleteUploadDraft} from './upload-draft.js?v=35';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.10';
@@ -372,6 +373,7 @@ async function previewArchiveOriginal(d){return openFile(d);}
 async function openFile(d){
  const owner=session?.user?.id;
  const popup=await showDocument(()=>downloadDocument(sb,d,session?.access_token),{name:d.file_name||'Documento',context:['Sezione: '+(typeLabel[d.category]||d.category||'Documenti'),people.find(p=>p.id===d.worker_id)?.full_name||d.recipient_name||(d.worker_id===session?.user?.id?profile?.full_name:''),stageLabel[d.stage],d.month].filter(Boolean).join(' · '),onReconnect:adminAllowed()?()=>reconnectDrive():null,allowed:()=>session?.user?.id===owner&&!!profile?.active});
+ if(popup?.open&&adminAllowed()&&canReclassify(d))popup.querySelector('nav').append(button('Cambia sezione',async()=>{if(await reclassifyDocument(d))popup.close();},true));
  if(popup?.open&&adminAllowed()&&d.worker_id==='60d6c259-e421-474b-9c5c-cc1d641e32d5'&&d.category==='presenze')popup.querySelector('nav').append(button('Confronta ore · prova OCR',()=>{popup.close();ocrPilot.openDocument(d);},true));
  return popup;
 }
@@ -381,7 +383,7 @@ async function refreshWorker(){if(!profile?.active||profile.role==='admin')retur
  const {data:notes}=await sb.from('notifications').select('*').eq('worker_id',session.user.id).order('created_at',{ascending:false}).limit(30);const n=$('myNotifications');n.replaceChildren();if(!notes?.length)n.textContent='Nessun messaggio.';for(const t of notes||[]){const row=node('div',null,'doc-row'),left=node('div');left.append(node('strong',t.message),node('small',dateLabel(t.created_at)));row.append(left);if(!t.read_at)row.append(button('Letto',async()=>{await sb.rpc('mark_notification_read',{p_id:t.id});await refreshWorker()},true));n.append(row)}refreshWorkerMenu(docs,notes||[]);}
 $('adminSite').onchange=()=>refreshAdmin();$('adminMonth').onchange=()=>refreshAdmin();$('refreshAdmin').onclick=()=>refreshAdmin();
 async function refreshAdmin(){if(profile?.role!=='admin')return;const [p,d]=await Promise.all([sb.from('profiles').select('*').order('full_name'),sb.from('documents').select('*').eq('month',$('adminMonth').value).order('created_at',{ascending:false})]);if(p.error||d.error){err(p.error||d.error);return}const emailActor=session?.user.id;const emailResult=await sb.rpc('admin_worker_emails');if(profile?.role!=='admin'||session?.user.id!==emailActor)return;const emailMap=new Map((emailResult.data||[]).map(x=>[x.id,x.email]));people=(p.data||[]).map(x=>({...x,login_email:emailMap.get(x.id)||null}));docs=(d.data||[]).filter(x=>!$('adminSite').value||x.site===$('adminSite').value);const active=people.filter(x=>x.active&&x.role==='worker'&&(!$('adminSite').value||x.site===$('adminSite').value));$('adminStats').textContent=`${active.length} lavoratori attivi · ${docs.length} caricamenti nel mese · ${docs.filter(x=>documentAction(x)==='review').length} da verificare · ${docs.filter(x=>documentAction(x)==='authorize').length} da autorizzare`;
- const pend=$('pendingDocs'),done=$('reviewedDocs');pend.replaceChildren();done.replaceChildren();for(const d of docs.filter(d=>!docs.some(x=>x.replaces===d.id))){const person=people.find(x=>x.id===d.worker_id),target=documentAction(d)==='review'?pend:done,row=node('div',null,'doc-row'),left=node('div');left.append(node('strong',`${person?.full_name||d.recipient_name||'Lavoratore'} · ${typeLabel[d.category]}`),node('small',`${stageLabel[d.stage]} · ${dateLabel(d.created_at)} · ${documentStatus(d)}`));if(d.submitted_name)left.append(node('small','Inviato da '+d.submitted_name+' per '+(d.recipient_name||person?.full_name||'il collega')));if(d.review_reason)left.append(node('small',d.review_reason));row.append(left);const controls=node('div',null,'doc-toolbar');controls.append(button('Apri',()=>openFile(d),true));if(documentAction(d)==='review'){controls.append(button('Verifica',()=>review(d,'verified')),button('Respingi',()=>review(d,'rejected'),true))}else if(documentAction(d)==='authorize'){controls.append(button('Autorizzare',()=>authorize(d,'approved')),button('Non autorizzare',()=>authorize(d,'denied'),true))}row.dataset.documentId=d.id;row.dataset.adminAction=documentAction(d);row.append(controls);target.append(row)}if(!pend.childNodes.length)pend.textContent='Nessun documento da verificare.';if(!done.childNodes.length)done.textContent='Nessun documento verificato o respinto.';
+ const pend=$('pendingDocs'),done=$('reviewedDocs');pend.replaceChildren();done.replaceChildren();for(const d of docs.filter(d=>!docs.some(x=>x.replaces===d.id))){const person=people.find(x=>x.id===d.worker_id),target=documentAction(d)==='review'?pend:done,row=node('div',null,'doc-row'),left=node('div');left.append(node('strong',`${person?.full_name||d.recipient_name||'Lavoratore'} · ${typeLabel[d.category]}`),node('small',`${stageLabel[d.stage]} · ${dateLabel(d.created_at)} · ${documentStatus(d)}`));if(d.submitted_name)left.append(node('small','Inviato da '+d.submitted_name+' per '+(d.recipient_name||person?.full_name||'il collega')));if(d.review_reason)left.append(node('small',d.review_reason));row.append(left);const controls=node('div',null,'doc-toolbar');controls.append(button('Apri',()=>openFile(d),true));if(documentAction(d)==='review'){controls.append(button('Verifica',()=>review(d,'verified')),button('Respingi',()=>review(d,'rejected'),true))}else if(documentAction(d)==='authorize'){controls.append(button('Autorizzare',()=>authorize(d,'approved')),button('Non autorizzare',()=>authorize(d,'denied'),true))}if(canReclassify(d))controls.append(button('Cambia sezione',()=>reclassifyDocument(d),true));row.dataset.documentId=d.id;row.dataset.adminAction=documentAction(d);row.append(controls);target.append(row)}if(!pend.childNodes.length)pend.textContent='Nessun documento da verificare.';if(!done.childNodes.length)done.textContent='Nessun documento verificato o respinto.';
  const users=$('pendingUsers');users.replaceChildren();for(const p of people.filter(x=>!x.active&&x.role==='worker')){const row=node('div',null,'doc-row'),left=node('div');left.append(node('strong',p.full_name||p.id),node('small',p.id));const select=node('select');select.className='doc-select';for(const [v,label] of [['N153','Corte d’Appello'],['N148','ENAV'],['N154','N154 - Acquedotto Pugliese']]){const opt=node('option',label);opt.value=v;select.append(opt)}const ctl=node('div');ctl.append(select,button('Abilita',async()=>{if(!confirm('Abilitare questo lavoratore per '+select.value+'?'))return;const {error}=await sb.from('profiles').update({active:true,site:select.value}).eq('id',p.id);if(error)err(error);else refreshAdmin()}));row.append(left,ctl);users.append(row)}if(!users.childNodes.length)users.textContent='Nessuna richiesta di registrazione in sospeso.'}
 async function addNotification(worker_id,kind,message,week_ending=null){return sb.from('notifications').insert({worker_id,kind,message,week_ending,created_by:session.user.id})}
 
@@ -407,6 +409,15 @@ function documentMessage(d,event,status,reason=''){
  return text+(month?' Mese di riferimento: '+month+'.':'')+(week?' Settimana con venerdì '+week+'.':'');
 }
 
+async function reclassifyDocument(d){
+ const changed=await chooseDocumentSection(d,{allowed:adminAllowed,save:async(document,category)=>{
+  const {data,error}=await sb.rpc('reclassify_document',{p_document:document.id,p_category:category,p_expected_version:document.classification_version??1,p_expected_review:document.review_status,p_expected_authorization:document.authorization});
+  if(error)throw error;if(!data||data.category!==category)throw Error('Spostamento non salvato. Aggiorna e riprova.');
+ }});
+ if(changed){await refreshAdmin();await notificationCenter.refresh(true);msg('Documento spostato nella sezione corretta, in attesa di gestione.');}
+ return changed;
+}
+
 const reviewing=new Set();
 async function review(d,status){
  if(reviewing.has(d.id))return;
@@ -415,7 +426,7 @@ async function review(d,status){
  else if(!confirm('Verificare questo documento?\n'+label))return;
  reviewing.add(d.id);msg('Salvataggio verifica…');
  try{
-  const {data,error}=await sb.from('documents').update({review_status:status,review_reason:reason,reviewed_by:session.user.id,reviewed_at:new Date().toISOString()}).eq('id',d.id).select('id,review_status,reviewed_at').single();
+  const {data,error}=await sb.from('documents').update({review_status:status,review_reason:reason,reviewed_by:session.user.id,reviewed_at:new Date().toISOString()}).eq('id',d.id).eq('category',d.category).eq('classification_version',d.classification_version??1).eq('review_status',d.review_status).select('id,review_status,reviewed_at').single();
   if(error)throw error;if(data?.id!==d.id||data.review_status!==status)throw Error('Verifica non salvata. Aggiorna e riprova.');
   const r=d.worker_id&&!d.submitted_name?await addNotification(d.worker_id,'review',documentMessage(d,'review',status,reason)):{error:null};
   await refreshAdmin();msg((status==='verified'?'Documento verificato: ':'Documento respinto: ')+label+(r.error?' · Messaggio al lavoratore non inviato.':''));
@@ -429,7 +440,7 @@ async function authorize(d,status){
  authorizing.add(d.id);msg('Salvataggio autorizzazione…');
  try{
   const changes={review_status:'verified',authorization:status,authorized_at:new Date().toISOString()};if(reason)changes.review_reason=reason;
-  const {data,error}=await sb.from('documents').update(changes).eq('id',d.id).eq('authorization','pending').in('review_status',['pending','verified']).select('id,authorization').single();
+  const {data,error}=await sb.from('documents').update(changes).eq('id',d.id).eq('category',d.category).eq('classification_version',d.classification_version??1).eq('authorization','pending').in('review_status',['pending','verified']).select('id,authorization').single();
   if(error)throw error;if(data?.id!==d.id||data.authorization!==status)throw Error('Autorizzazione non salvata. Aggiorna e riprova.');
   const r=d.worker_id&&!d.submitted_name?await addNotification(d.worker_id,'authorization',documentMessage(d,'authorization',status,reason)):{error:null};
   await refreshAdmin();await notificationCenter.refresh(true);msg((status==='approved'?'Richiesta autorizzata.':'Richiesta non autorizzata.')+(r.error?' · Messaggio al lavoratore non inviato.':''));
@@ -510,10 +521,11 @@ refreshAdmin=async function(){
  if(!deliveries.childNodes.length)deliveries.textContent='Nessun lavoratore attivo nella sede selezionata.';
  const {data,error}=await sb.from('audit_log').select('*').order('created_at',{ascending:false}).limit(100);
  const log=$('auditList');log.replaceChildren();if(error){log.textContent='Impossibile aggiornare lo storico.';return}
- const labels={supervisor_review:'Comunicazione verificata dal caposervizio',supervisor_authorization:'Autorizzazione caposervizio',upload:'Documento caricato',review:'Documento verificato / richiesta aggiornata',profile_update:'Profilo aggiornato'};
+ const labels={document_reclassified:'Documento spostato di sezione',supervisor_review:'Comunicazione verificata dal caposervizio',supervisor_authorization:'Autorizzazione caposervizio',upload:'Documento caricato',review:'Documento verificato / richiesta aggiornata',profile_update:'Profilo aggiornato'};
  for(const a of data||[]){const row=node('div',null,'doc-row'),actor=people.find(p=>p.id===a.actor_id);const text=node('div'),d=docs.find(d=>d.id===a.target_id),worker=d?people.find(p=>p.id===d.worker_id):null;
  text.append(node('strong',labels[a.action]||a.action),node('small',dateLabel(a.created_at)+' · '+(actor?.full_name||'Configurazione')));
  if(d)text.append(node('small',(worker?.full_name||d?.recipient_name||'Lavoratore')+' · '+(typeLabel[d.category]||'Documento')));
+ if(a.action==='document_reclassified')text.append(node('small',(typeLabel[a.details?.previous_category]||'Sezione precedente')+' → '+(typeLabel[a.details?.category]||'Sezione corretta')+' · In attesa di gestione'));
  if(a.target_id){const details=node('details',null,'file-details');details.append(node('summary','Dettagli'),node('small','Riferimento: '+a.target_id));text.append(details);}
  row.append(text);log.append(row)}
  if(!log.childNodes.length)log.textContent='Nessuna operazione registrata.';
@@ -631,7 +643,7 @@ const presenceReminders=createPresenceReminders({client:()=>sb,getSession:()=>se
 const quickPresence=createQuickPresence({client:()=>sb,getSession:()=>session,allowed:adminAllowed,onReconnect:()=>reconnectDrive(),onWhatsAppReminder:presenceReminders.whatsapp,onPushReminder:presenceReminders.push,onSummary:data=>presenceOperations.receive(data)});
 const documentEmail=createDocumentEmail({client:()=>sb,getSession:()=>session,getProfile:()=>profile,getWorkers:()=>people});
 const presenceOperations=createPresenceOperations({client:()=>sb,getSession:()=>session,allowed:adminAllowed,quickPresence,getWorkers:()=>people});
-const archive=createWorkerArchive({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openFile,typeLabel,stageLabel,statusLabel,renderScan:automaticScans.render,onReset:automaticScans.clear,reviewDocument:review,authorizeDocument:authorize});
+const archive=createWorkerArchive({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openFile,typeLabel,stageLabel,statusLabel,renderScan:automaticScans.render,onReset:automaticScans.clear,reviewDocument:review,authorizeDocument:authorize,reclassifyDocument});
 const refreshAdminArchive=refreshAdmin;
 refreshAdmin=async function(){await refreshAdminArchive();if(adminAllowed()){await archive.setWorkers(people);quickPresence.setWorkers(people);if(adminAllowed()){refreshAdminMenu();adminMessages.refresh(people);notificationCenter.refresh(true);}}};
 const multiPage=createMultiPageCapture({allowed:worker=>!!session&&session.user.id===worker&&profile?.active&&profile.role==='worker',onSubmit:async(file,selected)=>{if(pendingDraft){renderUploadRecovery();throw Error('Riprendi o elimina prima l’invio già pronto.');}await acceptUploadFile(file,{...selected,note:$('docNote').value.trim()});if(pendingDraft)throw Error('Riprendi l’invio dal riquadro di recupero.');}});

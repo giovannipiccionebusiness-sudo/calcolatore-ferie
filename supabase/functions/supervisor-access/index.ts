@@ -23,7 +23,7 @@ Deno.serve(async(req:Request)=>{
   if(body.action==='list'){
    if(typeof body.month!=='string'||!/^20\d{2}-(0[1-9]|1[0-2])$/.test(body.month))return reply({error:'Seleziona mese e anno.'},400);
    // Select only operational metadata, never health files or their storage paths.
-   const {data:documents,error}=await db.from('documents').select('id,worker_id,recipient_person_key,recipient_name,site,month,category,note,review_status,authorization,review_reason,created_at,authorized_at,reviewed_by,reviewed_at')
+   const {data:documents,error}=await db.from('documents').select('id,worker_id,recipient_person_key,recipient_name,site,month,category,note,review_status,authorization,review_reason,created_at,authorized_at,reviewed_by,reviewed_at,classification_version')
     .in('site',sites).eq('month',body.month).in('category',['ferie','rol','malattia','legge104','congedo_parentale']).order('created_at',{ascending:false}).limit(1000);
    if(error)throw error;
    const workerIds=[...new Set((documents||[]).map(d=>d.worker_id).filter(Boolean))];
@@ -43,13 +43,13 @@ Deno.serve(async(req:Request)=>{
   }
   if(!uuid(body.document_id))return reply({error:'Documento non valido.'},400);
   if(body.action==='verify'){
-   const {data,error}=await db.rpc('supervisor_verify',{p_actor:user.id,p_document:body.document_id});
+   const {data,error}=await db.rpc('supervisor_verify_classified',{p_actor:user.id,p_document:body.document_id,p_expected_version:Number.isInteger(body.classification_version)?body.classification_version:1});
    if(error)return reply({error:error.message},409);
    return reply({ok:true,result:data});
   }
   if(body.action==='decide'){
    if(!['approved','denied'].includes(body.decision)||typeof body.reason!=='string'||body.reason.trim().length>250||(body.decision==='denied'&&!body.reason.trim()))return reply({error:'Indica una motivazione valida (massimo 250 caratteri).'},400);
-   const {data,error}=await db.rpc('supervisor_decide',{p_actor:user.id,p_document:body.document_id,p_decision:body.decision,p_reason:body.reason});
+   const {data,error}=await db.rpc('supervisor_decide_classified',{p_actor:user.id,p_document:body.document_id,p_decision:body.decision,p_reason:body.reason,p_expected_version:Number.isInteger(body.classification_version)?body.classification_version:1});
    if(error)return reply({error:error.message},409);
    return reply({ok:true,result:data});
   }
