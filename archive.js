@@ -2,7 +2,7 @@ import {canReclassify} from './document-classification.js?v=162';
 import {documentAction,documentStatus} from './document-workflow.js?v=147';
 import {downloadDocument} from './document-download.js?v=133';
 // Private, read-only worker archive. Supabase RLS remains authoritative.
-export function createWorkerArchive({client,getSession,allowed,openFile,typeLabel,stageLabel,statusLabel,renderScan=()=>{},onReset=()=>{},reviewDocument=()=>{},authorizeDocument=()=>{},reclassifyDocument=()=>{}}){
+export function createWorkerArchive({client,getSession,allowed,openFile,typeLabel,stageLabel,statusLabel,renderScan=()=>{},onReset=()=>{},reviewDocument=()=>{},authorizeDocument=()=>{},reclassifyDocument=()=>{},deleteDocument=()=>{}}){
  const $=id=>document.getElementById(id),pageSize=20;
  let workers=[],selected='',page=0,version=0,loaded=false;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -100,6 +100,7 @@ export function createWorkerArchive({client,getSession,allowed,openFile,typeLabe
     if(documentAction(d)==='review'){const controls=el('div',null,'doc-toolbar');controls.append(action('Verifica',()=>reviewDocument(d,'verified')),action('Respingi',()=>reviewDocument(d,'rejected')));info.append(controls);}
     if(documentAction(d)==='authorize'){const controls=el('div',null,'doc-toolbar');controls.append(action('Autorizzare',async()=>{await authorizeDocument(d,'approved');if(allowed())await load();}),action('Non autorizzare',async()=>{await authorizeDocument(d,'denied');if(allowed())await load();}));info.append(controls);}
     if(canReclassify(d))info.append(action('Cambia sezione',async()=>{if(await reclassifyDocument(d))await load();}));
+    info.append(action('Elimina caricamento',async()=>{if(allowed()&&await deleteDocument(d))await load();}));
     row.append(info);area.append(row);renderScan(d,info);
    }
    if(page>0)pager.append(action('← Precedenti',()=>{page--;load();}));
