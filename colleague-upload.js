@@ -69,7 +69,10 @@ export function createColleagueUpload({getSession,getProfile,getClient}){
  const wizardPanels=Array.from({length:4},()=>make('div'));
  wizardPanels.forEach((panel,index)=>panel.dataset.uploadStep=String(index+1));
  wizardPanels[0].append(recipient.parentElement,recipientSummary);
- wizardPanels[1].append(category.parentElement);
+ category.parentElement.hidden=true;
+ const categoryList=make('div');categoryList.className='colleague-document-choices';categoryList.setAttribute('role','group');categoryList.setAttribute('aria-label','Documento da inviare');
+ const categoryButtons=types.map(([value,label])=>{const choice=make('button',label);choice.type='button';choice.dataset.documentCategory=value;choice.setAttribute('aria-pressed',String(value===category.value));choice.onclick=()=>{if(busy)return;category.value=value;category.onchange();categoryButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.documentCategory===value)));renderWizard();};categoryList.append(choice);return choice;});
+ wizardPanels[1].append(categoryList);
  wizardPanels[2].append(month.parentElement,weeklyCard,finalCard,note.parentElement,modeHint);
  wizardPanels[3].append(recap,capture,picker,pageSummary,preparePages);
  body.prepend(progress);body.append(...wizardPanels,wizardControls);
@@ -79,7 +82,7 @@ export function createColleagueUpload({getSession,getProfile,getClient}){
   progress.textContent='Passaggio '+wizardStep+' di 4 · '+names[wizardStep-1];
   wizardPanels.forEach((panel,index)=>panel.hidden=index!==wizardStep-1);
   previous.hidden=wizardStep===1;next.hidden=wizardStep===4;
-  previous.disabled=busy;next.disabled=busy||(wizardStep===1&&!person)||(wizardStep===3&&attendance&&(modeLoading||modeError||modeClosed));
+  categoryButtons.forEach(b=>{b.disabled=busy;b.setAttribute('aria-pressed',String(b.dataset.documentCategory===category.value));});previous.disabled=busy;next.disabled=busy||(wizardStep===1&&!person)||(wizardStep===3&&attendance&&(modeLoading||modeError||modeClosed));
   modeHint.hidden=!attendance;
   recap.textContent=(person?.name||'')+' · '+(types.find(t=>t[0]===category.value)?.[1]||'')+' · '+month.value+(attendance?(stage.value==='weekly'?' · Settimana: '+(week.value?weekLabel(week.value):'da selezionare'):' · Definitivo mensile'):'');
  };
@@ -89,7 +92,7 @@ export function createColleagueUpload({getSession,getProfile,getClient}){
  const recipientChanged=recipient.onchange;recipient.onchange=()=>{recipientChanged();pages=[];pageSummary.replaceChildren();preparePages.hidden=true;renderWizard();};
  category.addEventListener('change',()=>renderWizard());month.addEventListener('change',()=>renderWizard());
  status.textContent='Scegli il collega per cui vuoi caricare il documento.';
- style.textContent+='.colleague-step-progress{font-size:16px;font-weight:700;color:#075d52;margin:0 0 16px}.colleague-wizard-controls{display:flex;gap:10px;margin-top:18px}.colleague-wizard-controls .doc-button{width:auto;flex:1;margin:0;padding:10px 12px}.colleague-upload-dialog label{font-size:16px}.colleague-upload-dialog .doc-input,.colleague-upload-dialog .doc-select{box-sizing:border-box}.colleague-upload-dialog [data-upload-step="2"]{min-height:130px}';
+ style.textContent+='.colleague-document-choices{display:grid;gap:8px}.colleague-document-choices button{box-sizing:border-box;width:100%;min-height:48px;padding:12px 14px;text-align:left;border:1px solid #cfe4df;border-radius:12px;background:#f4faf7;color:#173f3a;font:600 16px system-ui}.colleague-document-choices button[aria-pressed=true]{border:2px solid #087e71;background:#e4f4ed;color:#075d52}.colleague-document-choices button[aria-pressed=true]::after{content:" · Selezionato";font-size:13px}.colleague-step-progress{font-size:16px;font-weight:700;color:#075d52;margin:0 0 16px}.colleague-wizard-controls{display:flex;gap:10px;margin-top:18px}.colleague-wizard-controls .doc-button{width:auto;flex:1;margin:0;padding:10px 12px}.colleague-upload-dialog label{font-size:16px}.colleague-upload-dialog .doc-input,.colleague-upload-dialog .doc-select{box-sizing:border-box}.colleague-upload-dialog [data-upload-step="2"]{min-height:130px}';
  renderWizard();
  const refreshMode=async()=>{const n=++modeGeneration;modeLoading=true;modeError=false;renderStage();try{const value=await readPresenceUploadWindow(getClient(),getProfile().site);if(n!==modeGeneration||!active.open||getSession()?.user.id!==actor)return;uploadWindow=value;onlyFinal=value.mode==='final';modeClosed=value.mode==='closed';stage.value=onlyFinal?'final':'weekly';if(category.value==='presenze')month.value=value.month;updateWeeks();modeHint.textContent=value.message;update();}catch(e){if(n===modeGeneration){modeError=true;modeHint.textContent='Modalità non disponibile: '+e.message;}}finally{if(n===modeGeneration){modeLoading=false;renderStage();}}};month.onchange=()=>{updateWeeks();refreshMode();};refreshOpenCalendar=refreshMode;await refreshMode();
  const accept=async file=>{if(!file)return;validateSelection();await assertPresenceUploadMode(getClient(),{site:getProfile().site,month:month.value,category:category.value,week:week.value,stage:category.value==='presenze'?stage.value:'request'});status.textContent='Preparazione del documento…';const person=recipients.find(r=>r.key===recipient.value);if(!person)throw Error('Scegli prima il collega');if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)||file.size<1||file.size>12582912)throw Error('Usa JPEG, PNG, WebP o PDF fino a 12 MB');const kind=category.value==='presenze'?stage.value:'request';if(!month.value||kind==='weekly'&&(!week.value||new Date(week.value+'T12:00:00Z').getUTCDay()!==5||week.value.slice(0,7)!==month.value))throw Error('Scegli mese e settimana di riferimento');const label=types.find(t=>t[0]===category.value)[1];
