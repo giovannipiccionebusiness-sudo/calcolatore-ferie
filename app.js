@@ -1,5 +1,5 @@
-import {createDocumentEmail} from './document-email.js?v=155';
-import {createPresenceOperations} from './presence-operations.js?v=155';
+import {createDocumentEmail} from './document-email.js?v=156';
+import {createPresenceOperations} from './presence-operations.js?v=156';
 import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
 import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=154';
 import {createPresenceReminders} from './presence-reminders.js?v=153';
@@ -26,7 +26,7 @@ import {setupOpenedPushNotice} from './push-open-notice.js?v=107';
 import {createAdminMessages} from './admin-messages.js?v=153';
 import {createPushControls} from './push-notifications.js?v=111';
 import {openDocumentCamera} from './live-camera.js?v=60';
-import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from './admin-menu.js?v=155';
+import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from './admin-menu.js?v=156';
 import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-menu.js?v=71';
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';

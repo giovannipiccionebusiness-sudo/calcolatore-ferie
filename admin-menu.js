@@ -27,7 +27,7 @@ function panels(key){const def=sections.find(s=>s[0]===key);return def?[...new S
 function applyView(){
  if(!root)return;
  root.dataset.adminView=active;home.hidden=active!=='home';workspace.hidden=active==='home';
- scope.hidden=!['home','documents','declarations','workers','shifts','missing','deliveries','uploadmode','documentemail'].includes(active);
+ scope.hidden=!['home','documents','declarations','workers','shifts','missing','deliveries','uploadmode'].includes(active);
  const anchor=active==='home'?priorities:workspace.querySelector('.admin-unavailable'),parent=active==='home'?home:workspace;if(scope.parentElement!==parent)parent.insertBefore(scope,anchor);
  const month=$('adminMonth').value;const date=/^\d{4}-\d{2}$/.test(month)?new Date(month+'-01T12:00:00').toLocaleDateString('it-IT',{month:'long',year:'numeric'}):'Seleziona mese';scopeLabel.textContent=date+' · '+($('adminSite').value||'Tutti i CDC');
  for(const card of [...root.children])card.classList.remove('admin-workspace-visible');
