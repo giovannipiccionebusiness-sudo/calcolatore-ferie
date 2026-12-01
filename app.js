@@ -22,7 +22,7 @@ import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
 import {setupPasswordRecovery} from './password-recovery.js?v=59';
 import {createLeaveCalculator} from './leave-ui.js?v=136';
 import {createAccountMenu} from './account-menu.js?v=50';
-import {createNotificationCenter} from './notification-center.js?v=129';
+import {createNotificationCenter} from './notification-center.js?v=163';
 import {setupOpenedPushNotice} from './push-open-notice.js?v=107';
 import {createAdminMessages} from './admin-messages.js?v=153';
 import {createPushControls} from './push-notifications.js?v=111';
@@ -420,17 +420,17 @@ async function reclassifyDocument(d){
 
 const reviewing=new Set();
 async function review(d,status){
- if(reviewing.has(d.id))return;
+ if(reviewing.has(d.id))return false;
  let reason=null;const label=`${typeLabel[d.category]} · ${stageLabel[d.stage]} · ${dateLabel(d.created_at)}`;
- if(status==='rejected'){reason=prompt('Motivo del rifiuto per '+label+' (obbligatorio):');if(!reason?.trim())return}
- else if(!confirm('Verificare questo documento?\n'+label))return;
- reviewing.add(d.id);msg('Salvataggio verifica…');
+ if(status==='rejected'){reason=prompt('Motivo del rifiuto per '+label+' (obbligatorio):');if(!reason?.trim())return false}
+ else if(!confirm('Verificare questo documento?\n'+label))return false;
+ reviewing.add(d.id);msg('Salvataggio verifica…');let saved=false;
  try{
   const {data,error}=await sb.from('documents').update({review_status:status,review_reason:reason,reviewed_by:session.user.id,reviewed_at:new Date().toISOString()}).eq('id',d.id).eq('category',d.category).eq('classification_version',d.classification_version??1).eq('review_status',d.review_status).select('id,review_status,reviewed_at').single();
-  if(error)throw error;if(data?.id!==d.id||data.review_status!==status)throw Error('Verifica non salvata. Aggiorna e riprova.');
+  if(error)throw error;if(data?.id!==d.id||data.review_status!==status)throw Error('Verifica non salvata. Aggiorna e riprova.');saved=true;
   const r=d.worker_id&&!d.submitted_name?await addNotification(d.worker_id,'review',documentMessage(d,'review',status,reason)):{error:null};
-  await refreshAdmin();msg((status==='verified'?'Documento verificato: ':'Documento respinto: ')+label+(r.error?' · Messaggio al lavoratore non inviato.':''));
- }catch(e){err(e)}finally{reviewing.delete(d.id)}
+  await refreshAdmin();msg((status==='verified'?'Documento verificato: ':'Documento respinto: ')+label+(r.error?' · Messaggio al lavoratore non inviato.':''));return true;
+ }catch(e){err(e);appNotice(saved?'La verifica è stata salvata. Aggiorna l’elenco per visualizzare lo stato aggiornato.':(e.message||'Riprova dopo aver aggiornato l’elenco.'),saved?'Verifica salvata':'Verifica non salvata');return saved;}finally{reviewing.delete(d.id)}
 }
 const authorizing=new Set();
 async function authorize(d,status){
@@ -645,7 +645,7 @@ const documentEmail=createDocumentEmail({client:()=>sb,getSession:()=>session,ge
 const presenceOperations=createPresenceOperations({client:()=>sb,getSession:()=>session,allowed:adminAllowed,quickPresence,getWorkers:()=>people});
 const archive=createWorkerArchive({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openFile,typeLabel,stageLabel,statusLabel,renderScan:automaticScans.render,onReset:automaticScans.clear,reviewDocument:review,authorizeDocument:authorize,reclassifyDocument});
 const refreshAdminArchive=refreshAdmin;
-refreshAdmin=async function(){await refreshAdminArchive();if(adminAllowed()){await archive.setWorkers(people);quickPresence.setWorkers(people);if(adminAllowed()){refreshAdminMenu();adminMessages.refresh(people);notificationCenter.refresh(true);}}};
+refreshAdmin=async function(){await refreshAdminArchive();if(adminAllowed()){await archive.setWorkers(people);quickPresence.setWorkers(people);if(adminAllowed()){refreshAdminMenu();adminMessages.refresh(people);await notificationCenter.refresh(true);}}};
 const multiPage=createMultiPageCapture({allowed:worker=>!!session&&session.user.id===worker&&profile?.active&&profile.role==='worker',onSubmit:async(file,selected)=>{if(pendingDraft){renderUploadRecovery();throw Error('Riprendi o elimina prima l’invio già pronto.');}await acceptUploadFile(file,{...selected,note:$('docNote').value.trim()});if(pendingDraft)throw Error('Riprendi l’invio dal riquadro di recupero.');}});
 const adminMessages=createAdminMessages({getSession:()=>session,getProfile:()=>profile,openSettings:()=>notificationCenter.openSettings()});
 const colleagueUpload=createColleagueUpload({getSession:()=>session,getProfile:()=>profile,getClient:()=>sb});
@@ -722,7 +722,7 @@ async function openAdminNotificationTask(task){
    const popup=await openFile(document);
    if(popup?.open){
     const bar=popup.querySelector('nav');
-    const add=(label,action)=>{const control=button(label,async()=>{control.disabled=true;try{await action();popup.close();await notificationCenter.refresh(true);}finally{control.disabled=false;}},true);bar.append(control);};
+    const add=(label,action)=>{const control=button(label,async()=>{control.disabled=true;try{if(await action()===false)return;popup.close();await notificationCenter.refresh(true);}finally{control.disabled=false;}},true);bar.append(control);};
     if(documentAction(document)==='review'){add('Verifica',()=>review(document,'verified'));add('Respingi',()=>review(document,'rejected'));}
     else if(documentAction(document)==='authorize'){add('Autorizzare',()=>authorize(document,'approved'));add('Non autorizzare',()=>authorize(document,'denied'));}
    }
