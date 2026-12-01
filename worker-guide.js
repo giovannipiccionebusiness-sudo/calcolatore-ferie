@@ -1,4 +1,4 @@
-import {revealWorkerTarget} from './worker-menu.js?v=71';
+import {revealWorkerTarget} from './worker-menu.js?v=167';
 export function guideSteps(kind='presenze',form=false){
  if(kind==='daily')return form?[
   {title:'Scegli cosa comunicare',text:'Scegli una sola opzione: “Supplementare” per le ore in più oppure “Assenza” se non hai lavorato.',target:'[data-guide="daily-choice"]'},

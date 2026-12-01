@@ -1,4 +1,4 @@
-import {revealWorkerTarget} from './worker-menu.js?v=35';
+import {revealWorkerTarget} from './worker-menu.js?v=167';
 const MAX=12*1024*1024;
 export function makeMultiPDF(pages){
  if(!pages.length||pages.length>10)throw Error('Inserisci da 1 a 10 pagine.');

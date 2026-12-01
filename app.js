@@ -15,7 +15,7 @@ import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=166';
+import './app-version.js?v=167';
 import {createColleagueUpload} from './colleague-upload.js?v=154';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
@@ -28,7 +28,7 @@ import {createAdminMessages} from './admin-messages.js?v=153';
 import {createPushControls} from './push-notifications.js?v=111';
 import {openDocumentCamera} from './live-camera.js?v=60';
 import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from './admin-menu.js?v=156';
-import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-menu.js?v=71';
+import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-menu.js?v=167';
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';
 import {createWorkerArchive} from './archive.js?v=164';
@@ -307,8 +307,7 @@ async function pick(a){
 }
 $('updateSheet').onclick=()=>pick('weekly');$('replaceSheet').onclick=()=>pick('replacement');$('finalSheet').onclick=()=>pick('final');$('uploadOther').onclick=()=>pick('request');
 $('docType').addEventListener('change',()=>{
- if($('docType').value==='congedo_parentale')pick('request');
- else multiPage.close();
+ multiPage.close();
 });
 function weekEnding(){const d=new Date(),f=new Date(d);f.setDate(d.getDate()+((5-d.getDay()+7)%7));return isoLocalDate(f);}
 
@@ -363,7 +362,7 @@ async function sendUploadDraft(draft){
   await deleteUploadDraft(draft.worker_id).catch(()=>{});
   pendingDraft=null;clearCameraSelection();renderUploadRecovery();
   showUploadProgress('✓ Documento caricato correttamente · 100%',100,true);
-  msg('Documento inviato correttamente.');showUploadReceipt({mount:$('workerArea'),payload:draft.payload,name:profile.full_name,onOpen:()=>openFile(draft.payload)});await refreshWorker().catch(e=>msg('Documento inviato. Elenco non aggiornato: '+e.message));if(weekChanges.canOpen(draft.payload))completedWeek=draft.payload;
+  if(draft.payload.stage==='request')document.getElementById('workerDocumentDialog')?.close();msg('Documento inviato correttamente.');showUploadReceipt({mount:$('workerArea'),payload:draft.payload,name:profile.full_name,onOpen:()=>openFile(draft.payload)});await refreshWorker().catch(e=>msg('Documento inviato. Elenco non aggiornato: '+e.message));if(weekChanges.canOpen(draft.payload))completedWeek=draft.payload;
  }catch(e){
   showUploadProgress('Invio non completato. Premi Riprendi invio.',null,false,true);renderUploadRecovery();err(e);$('appMsg').scrollIntoView({behavior:'smooth',block:'center'});
  }finally{uploadProgressListener=null;uploading=false;uploadButtons.forEach(id=>$(id).disabled=false);await presenceUploadMode.refreshWorker();}
