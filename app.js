@@ -15,7 +15,7 @@ import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=170';
+import './app-version.js?v=171';
 import {createColleagueUpload} from './colleague-upload.js?v=169';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
@@ -287,7 +287,7 @@ async function validateUploadSelection(a){
  }
  const replacedIds=new Set(matching.map(d=>d.replaces).filter(Boolean));
  const recent=matching.filter(d=>!replacedIds.has(d.id)&&d.category==='presenze'&&['weekly','replacement'].includes(d.stage)&&d.week_ending===week).sort((a,b)=>b.created_at.localeCompare(a.created_at));
- if(a==='replacement'&&!recent.length)throw new Error('Nessun foglio per questa settimana da sostituire. Usa Aggiorna foglio presenze.');
+ if(a==='replacement'&&!recent.length)throw new Error('Non risulta un foglio già inviato per la settimana selezionata. Chiudi questo avviso, apri “Carica foglio presenze” e premi “Carica foglio presenze settimanale” per il primo invio.');
  await assertPresenceUploadMode(sb,{site:profile.site,month,stage:a,week,category:a==='request'?$('docType').value:'presenze'});
  return Object.freeze({stage:a,month,week,category:a==='request'?$('docType').value:'presenze',replaces:a==='replacement'?recent[0].id:null,note:a==='request'?$('docNote').value.trim():'',worker_id:session.user.id,site:profile.site});
 }
