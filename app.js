@@ -15,7 +15,7 @@ import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=173';
+import './app-version.js?v=174';
 import {createColleagueUpload} from './colleague-upload.js?v=169';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
@@ -686,7 +686,7 @@ const refreshWorkerBeforePresence=refreshWorker;
 refreshWorker=async function(){await refreshWorkerBeforePresence();if(profile?.active&&profile.role==='worker'){await dailyPresence.refresh();await presenceUploadMode.refreshWorker();}else presenceUploadMode.clear();};
 const refreshAdminBeforePresence=refreshAdmin;
 refreshAdmin=async function(){await refreshAdminBeforePresence();if(adminAllowed()){await presenceUploadMode.refreshAdmin();await weekChanges.refreshAdmin({mount:$('adminOperations'),documents:docs,people,month:$('adminMonth').value,site:$('adminSite').value});await adminShifts.refresh({mount:$('adminOperations'),people,site:$('adminSite').value});await notificationReport.refresh({mount:$('adminOperations'),site:$('adminSite').value});refreshAdminMenu();await documentEmail.refresh();await presenceOperations.refresh();}};
-const appReady=boot().catch(err);
+const appReady=boot().catch(err).finally(()=>{requestAnimationFrame(()=>requestAnimationFrame(()=>window.finishAppStartup?.()));});
 
 
 
