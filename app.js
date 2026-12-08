@@ -2,7 +2,7 @@ import {canReclassify,chooseDocumentSection} from './document-classification.js?
 import {createDocumentEmail} from './document-email.js?v=166';
 import {createPresenceOperations} from './presence-operations.js?v=156';
 import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
-import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=154';
+import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=172';
 import {createPresenceReminders} from './presence-reminders.js?v=153';
 import {isAuthorizationRequest,documentAction,documentStatus} from './document-workflow.js?v=147';
 import {createQuickPresence} from './quick-presence.js?v=153';
@@ -15,7 +15,7 @@ import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=171';
+import './app-version.js?v=172';
 import {createColleagueUpload} from './colleague-upload.js?v=169';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
@@ -280,19 +280,21 @@ async function validateUploadSelection(a){
   $('workerWeekChoice').focus();throw new Error('Seleziona la fine della settimana prevista dal tuo orario.');
  }
  let matching=docs;
- if(a==='replacement'){
+ if(a==='replacement'||a==='weekly'){
   const {data,error}=await sb.from('documents').select('id,category,stage,week_ending,created_at,replaces').eq('worker_id',session.user.id).eq('month',month);
   if(error)throw error;
   matching=data||[];
  }
  const replacedIds=new Set(matching.map(d=>d.replaces).filter(Boolean));
  const recent=matching.filter(d=>!replacedIds.has(d.id)&&d.category==='presenze'&&['weekly','replacement'].includes(d.stage)&&d.week_ending===week).sort((a,b)=>b.created_at.localeCompare(a.created_at));
+ if(a==='weekly'&&recent.length)throw new Error('Hai già caricato il foglio presenze per questa settimana. Per correggerlo premi “Sostituisci foglio presenze settimanale”.');
  if(a==='replacement'&&!recent.length)throw new Error('Non risulta un foglio già inviato per la settimana selezionata. Chiudi questo avviso, apri “Carica foglio presenze” e premi “Carica foglio presenze settimanale” per il primo invio.');
  await assertPresenceUploadMode(sb,{site:profile.site,month,stage:a,week,category:a==='request'?$('docType').value:'presenze'});
  return Object.freeze({stage:a,month,week,category:a==='request'?$('docType').value:'presenze',replaces:a==='replacement'?recent[0].id:null,note:a==='request'?$('docNote').value.trim():'',worker_id:session.user.id,site:profile.site});
 }
 async function pick(a){
  if(uploading)return;
+ if(a==='weekly'&&$('updateSheet').classList.contains('weekly-upload-exists')){appNotice('Hai già caricato il foglio presenze per questa settimana. Per correggerlo premi “Sostituisci foglio presenze settimanale”.','Foglio già caricato');return;}
  if(pendingDraft){showDocuments();renderUploadRecovery();appNotice('Hai già una foto pronta da inviare. Riprendi o elimina il caricamento in sospeso prima di scegliere un altro foglio.','Caricamento in sospeso');return;}
  try{
   const selected=await validateUploadSelection(a);revealWorkerTarget(a==='request'?$('docType'):$('updateSheet'));
