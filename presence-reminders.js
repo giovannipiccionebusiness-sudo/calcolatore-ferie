@@ -6,6 +6,12 @@ export function missingSheetMessage(person,month,period,alreadyPresent=false){
  const reference=period==='final'?'il foglio presenze definitivo di '+new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z')):'il foglio presenze della settimana dal '+weekLabel(period).replace(' – ',' al ');
  return 'Ciao '+person.label+'! '+(alreadyPresent?'Ti chiedo di caricare ':'Ti ricordo di caricare ')+reference+(alreadyPresent?', aggiornato':'')+', compilato e firmato, su Lavoro Facile: https://shorturl.at/GlqTY Grazie!';
 }
+export function whatsappSheetMessage(person,month,period,alreadyPresent=false){
+ missingSheetMessage(person,month,period,alreadyPresent);
+ const name=String(person.label||'').replace(/[\r\n*]/g,' ').replace(/\s+/g,' ').trim();
+ const reference=period==='final'?'📆 *Mese: '+new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z'))+'*':'📆 *Settimana dal '+weekLabel(period).replace(' – ',' al ')+'*';
+ return ['📋 *LAVORO FACILE · PROMEMORIA PRESENZE*','','Ciao *'+name+'*! 👋','',reference,'',alreadyPresent?'🔄 Ti chiedo di inviare il *foglio presenze aggiornato*.':period==='final'?'📄 Ti ricordo di caricare il *foglio presenze definitivo del mese*.':'📄 Ti ricordo di caricare il *foglio presenze settimanale*.','', '✅ Controlla che sia *compilato e firmato*.','📸 Invia una foto nitida oppure un PDF leggibile.',...(alreadyPresent&&period!=='final'?['↪️ Nell’app premi *Sostituisci foglio presenze settimanale*.']:[]),'','📲 *Apri Lavoro Facile:*','https://shorturl.at/GlqTY','','Grazie per la collaborazione! 🙏'].join('\n');
+}
 export function reminderWhatsAppUrl(phone,message){
  let number=String(phone||'').replace(/\D/g,'').replace(/^00/,'');if(/^3\d{8,9}$/.test(number))number='39'+number;
  if(!/^[1-9]\d{7,14}$/.test(number))throw Error('Numero WhatsApp mancante o non valido. Inserisci il prefisso internazionale.');
@@ -15,7 +21,7 @@ export function createPresenceReminders({client,getSession,allowed,getWorkers}){
  const requests=new Map();
  function ensure(actor){if(!allowed()||!actor||getSession()?.user.id!==actor)throw Error('Sessione cambiata. Accedi come amministratore.');}
  function account(person){return getWorkers().find(p=>p.id===(person.account_id||person.id)&&p.role==='worker'&&p.site===person.site);}
- function whatsapp({person,month,period,sheetPresent=false}){const actor=getSession()?.user.id;ensure(actor);const message=missingSheetMessage(person,month,period,sheetPresent),worker=account(person);let phone=worker?.phone||person.phone;if(!phone)phone=prompt('Numero WhatsApp di '+person.label+' (con prefisso internazionale):');if(phone===null)return '';ensure(actor);return reminderWhatsAppUrl(phone,message);}
+ function whatsapp({person,month,period,sheetPresent=false}){const actor=getSession()?.user.id;ensure(actor);const message=whatsappSheetMessage(person,month,period,sheetPresent),worker=account(person);let phone=worker?.phone||person.phone;if(!phone)phone=prompt('Numero WhatsApp di '+person.label+' (con prefisso internazionale):');if(phone===null)return '';ensure(actor);return reminderWhatsAppUrl(phone,message);}
  async function push({person,month,period,isCurrent}){
   const actor=getSession()?.user.id,current=()=>{ensure(actor);if(isCurrent&&!isCurrent())throw Error('Lavoratore o periodo cambiato.');};current();const worker=account(person);if(!worker?.active)throw Error('Notifica push non disponibile: il lavoratore deve avere un account attivo. Puoi usare WhatsApp.');
   missingSheetMessage(person,month,period);

@@ -1,6 +1,6 @@
 import {appConfirm} from './app-dialog.js?v=37';
 import {weeksForMonth,weekLabel,presenceFiles} from './quick-presence-core.js?v=142';
-import {missingSheetMessage,reminderWhatsAppUrl} from './presence-reminders.js?v=153';
+import {whatsappSheetMessage as missingSheetMessage,reminderWhatsAppUrl} from './presence-reminders.js?v=175';
 import {mountAdminHomeWidget,openAdminSection} from './admin-menu.js?v=156';
 const el=(t,text)=>{const n=document.createElement(t);if(text!=null)n.textContent=text;return n;};
 const time=t=>new Date(t).toLocaleString('it-IT',{timeZone:'Europe/Rome'});
