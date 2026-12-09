@@ -8,9 +8,9 @@ export function missingSheetMessage(person,month,period,alreadyPresent=false){
 }
 export function whatsappSheetMessage(person,month,period,alreadyPresent=false){
  missingSheetMessage(person,month,period,alreadyPresent);
- const name=String(person.label||'').replace(/[\r\n*]/g,' ').replace(/\s+/g,' ').trim();
+ const name=String(person.given_name||'').replace(/[\r\n*]/g,' ').replace(/\s+/g,' ').trim().toLocaleLowerCase('it-IT').replace(/(^|[\s’-])\p{L}/gu,letter=>letter.toLocaleUpperCase('it-IT'));
  const reference=period==='final'?'📆 *Mese: '+new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z'))+'*':'📆 *Settimana dal '+weekLabel(period).replace(' – ',' al ')+'*';
- return ['📋 *LAVORO FACILE · PROMEMORIA PRESENZE*','','Ciao *'+name+'*! 👋','',reference,'',alreadyPresent?'🔄 Ti chiedo di inviare il *foglio presenze aggiornato*.':period==='final'?'📄 Ti ricordo di caricare il *foglio presenze definitivo del mese*.':'📄 Ti ricordo di caricare il *foglio presenze settimanale*.','', '✅ Controlla che sia *compilato e firmato*.','📸 Invia una foto nitida oppure un PDF leggibile.',...(alreadyPresent&&period!=='final'?['↪️ Nell’app premi *Sostituisci foglio presenze settimanale*.']:[]),'','📲 *Apri Lavoro Facile:*','https://shorturl.at/GlqTY','','Grazie per la collaborazione! 🙏'].join('\n');
+ return ['📋 *LAVORO FACILE · PROMEMORIA PRESENZE*','',(name?'Ciao *'+name+'*! 👋':'Ciao! 👋'),'',reference,'',alreadyPresent?'🔄 Ti chiedo di inviare il *foglio presenze aggiornato*.':period==='final'?'📄 Ti ricordo di caricare il *foglio presenze definitivo del mese*.':'📄 Ti ricordo di caricare il *foglio presenze settimanale*.','', '✅ Controlla che sia *compilato e firmato*.','📸 Invia una foto nitida oppure un PDF leggibile.',...(alreadyPresent&&period!=='final'?['↪️ Nell’app premi *Sostituisci foglio presenze settimanale*.']:[]),'','📲 *Apri Lavoro Facile:*','https://shorturl.at/GlqTY','','Grazie per la collaborazione! 🙏'].join('\n');
 }
 export function reminderWhatsAppUrl(phone,message){
  let number=String(phone||'').replace(/\D/g,'').replace(/^00/,'');if(/^3\d{8,9}$/.test(number))number='39'+number;
