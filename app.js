@@ -8,7 +8,7 @@ import {isAuthorizationRequest,documentAction,documentStatus} from './document-w
 import {createQuickPresence} from './quick-presence.js?v=153';
 import {createDriveOcrPilot} from './drive-ocr-ui.js?v=133';
 import {showDocument} from './document-viewer.js?v=165';
-import {downloadDocument} from './document-download.js?v=133';
+import {downloadDocument} from './document-download.js?v=134';
 import {createNotificationReport} from './notification-report.js?v=153';
 import {createSupervisor} from './supervisor.js?v=161';
 import {createWeekChanges} from './week-changes.js?v=105';
