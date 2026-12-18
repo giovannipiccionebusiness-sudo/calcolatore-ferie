@@ -1,5 +1,5 @@
 import {canReclassify,chooseDocumentSection} from './document-classification.js?v=162';
-import {createDocumentEmail} from './document-email.js?v=166';
+import {createDocumentEmail} from './document-email.js?v=186';
 import {createPresenceOperations} from './presence-operations.js?v=176';
 import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
 import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=172';
@@ -8,14 +8,14 @@ import {isAuthorizationRequest,documentAction,documentStatus} from './document-w
 import {createQuickPresence} from './quick-presence.js?v=153';
 import {createDriveOcrPilot} from './drive-ocr-ui.js?v=133';
 import {showDocument} from './document-viewer.js?v=165';
-import {downloadDocument} from './document-download.js?v=134';
+import {downloadDocument} from './document-download.js?v=186';
 import {createNotificationReport} from './notification-report.js?v=153';
 import {createSupervisor} from './supervisor.js?v=161';
 import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=185';
+import './app-version.js?v=186';
 import {createColleagueUpload} from './colleague-upload.js?v=185';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
@@ -31,8 +31,8 @@ import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from '
 import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-menu.js?v=167';
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';
-import {createWorkerArchive} from './archive.js?v=164';
-import {createAutoArchiveScanner} from './auto-scan.js?v=166';
+import {createWorkerArchive} from './archive.js?v=186';
+import {createAutoArchiveScanner} from './auto-scan.js?v=186';
 import {saveUploadDraft,readUploadDraft,deleteUploadDraft} from './upload-draft.js?v=35';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.10';
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from './config.js';
@@ -687,82 +687,6 @@ async function monthlyStatus(action,document_id){
  const result=await r.json();if(!r.ok)throw Error(result.error||'Chiusura mensile non disponibile.');return result;
 }
 const adminAllowed=()=>!!session&&profile?.role==='admin'&&profile.active;
-document.addEventListener('app-session-ready',()=>{
- if(!adminAllowed()||$('r2TestPanel'))return;
- const panel=node('section',null,'card');panel.id='r2TestPanel';
- const status=node('p','Test temporaneo: nessun documento reale verrà utilizzato.');
- status.setAttribute('role','status');
- const control=button('Test connessione Cloudflare R2',async()=>{
-  if(!adminAllowed()||control.disabled)return;
-  control.disabled=true;status.textContent='Verifica in corso…';
-  try{
-   const {data,error}=await sb.functions.invoke('r2-connection-test',{body:{}});
-   let result=data;
-   if(error&&error.context instanceof Response){result=await error.context.json().catch(()=>null);}
-   if(!adminAllowed())return;
-   if(result&&typeof result.written==='boolean'){
-    status.textContent='Scrittura: '+(result.written?'OK':'KO')+' · Lettura: '+(result.read?'OK':'KO')+' · Cancellazione: '+(result.deleted?'OK':'KO')+(result.ok?' · Connessione riuscita.':' · Test non riuscito.');
-   }else status.textContent='Test non riuscito: '+(result?.error||error?.message||'Risposta non valida');
-  }catch{status.textContent='Test non riuscito: errore di connessione.';}
-  finally{control.disabled=false;}
- },true);
- const direct=button('Test trasferimento diretto R2',async()=>{
- if(!adminAllowed()||direct.disabled)return;
- direct.disabled=true;status.textContent='Verifica diretta in corso…';
- let urls=null,w=false,r=false,d=false;
- try{
- const result=await sb.functions.invoke('r2-direct-test',{body:{}});
- if(result.error||!result.data?.put)throw Error('Autorizzazione collegamenti non riuscita');
- urls=result.data;
- const body='R2 connection test';
- w=(await fetch(urls.put,{method:'PUT',headers:{'Content-Type':'text/plain'},body,credentials:'omit',referrerPolicy:'no-referrer'})).ok;
- if(w){const response=await fetch(urls.get,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});r=response.ok&&(await response.text())===body;}
- }catch{}finally{
- if(urls?.remove){try{d=(await fetch(urls.remove,{method:'DELETE',credentials:'omit',referrerPolicy:'no-referrer'})).ok;}catch{}}
- status.textContent='Diretto: scrittura '+(w?'OK':'KO')+' · lettura '+(r?'OK':'KO')+' · cancellazione '+(d?'OK':'KO');
- direct.disabled=false;
- }
- },true);
- const migrate=button('Migra un documento R2 (pilota)',async()=>{
- if(!adminAllowed()||migrate.disabled)return;
- migrate.disabled=true;status.textContent='Ricerca documento da migrare…';
- try{
- const next=await sb.functions.invoke('r2-migrate-document',{body:{action:'next'}});
- if(next.error)throw Error('Ricerca non riuscita');
- if(!next.data?.next){status.textContent='Nessun documento da migrare.';return;}
- const result=await sb.functions.invoke('r2-migrate-document',{body:{document_id:next.data.next}});
- if(result.error||!result.data?.ok){
- const response=result.error?.context;
- const detail=response instanceof Response?await response.json().catch(()=>null):null;
- throw Error('Migrazione non riuscita: '+(detail?.error||result.data?.error||result.error?.message||'risposta non valida')+(response?.status?' (HTTP '+response.status+')':''));
- }
- status.textContent='Copia verificata. Originale conservato. Migrati: '+(next.data.completed+1)+' · Restanti: '+(next.data.remaining-1);
- }catch(e){status.textContent=e.message||'Errore migrazione';}finally{migrate.disabled=false;}
- },true);
- let running=false;
- const bulk=button('Migrazione R2 — avvia / riprendi',async()=>{
- if(!adminAllowed()||running)return;
- running=true;bulk.disabled=true;migrate.disabled=true;stop.disabled=false;
- try{
- for(let i=0;running&&adminAllowed();i++){
- const next=await sb.functions.invoke('r2-migrate-document',{body:{action:'next'}});
- if(next.error)throw Error('Ricerca non riuscita');
- if(!next.data?.next){status.textContent='Migrazione completata.';break;}
- status.textContent='Migrazione in corso · verificati '+next.data.completed+' · restanti '+next.data.remaining;
- const result=await sb.functions.invoke('r2-migrate-document',{body:{document_id:next.data.next}});
- if(result.error||!result.data?.ok){
- const detail=result.error?.context instanceof Response?await result.error.context.json().catch(()=>null):null;
- throw Error(detail?.error||'Trasferimento non riuscito');
- }
- status.textContent='Verificati '+(next.data.completed+1)+' · restanti '+(next.data.remaining-1);
- if((i+1)%20===0){status.textContent+=' · Pausa automatica di 30 secondi.';for(let j=0;j<30&&running&&adminAllowed();j++)await new Promise(resolve=>setTimeout(resolve,1000));}
- await new Promise(resolve=>setTimeout(resolve,1500));
- }
- }catch(e){status.textContent='Migrazione sospesa: '+e.message;}finally{running=false;bulk.disabled=false;migrate.disabled=false;stop.disabled=true;}
- },true);
- const stop=button('Sospendi dopo il documento corrente',()=>{running=false;stop.disabled=true;},true);stop.disabled=true;
- panel.append(control,direct,migrate,bulk,stop,status);$('adminArea').prepend(panel);
-});
 
 const automaticScans=createAutoArchiveScanner({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openOriginal:previewArchiveOriginal,monthlyStatus,documentScanStatus,onMonthClosed:()=>refreshAdmin().then(()=>$('archiveRefresh').click()).catch(err)});
 const presenceReminders=createPresenceReminders({client:()=>sb,getSession:()=>session,allowed:adminAllowed,getWorkers:()=>people});
