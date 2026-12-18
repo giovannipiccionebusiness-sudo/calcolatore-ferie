@@ -1,6 +1,6 @@
 import {detectScanFrame} from './scan-frame.js?v=166';
 import {showDocument} from './document-viewer.js?v=165';
-import {downloadDocument} from './document-download.js?v=133';
+import {downloadDocument} from './document-download.js?v=134';
 import {scanPDF} from './pdf-scan.js?v=35';
 import {cleanPaper} from './paper-clean.js?v=35';
 import {warpImage} from './scanner-core.js?v=35';
