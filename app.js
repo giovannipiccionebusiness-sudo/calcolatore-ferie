@@ -693,7 +693,19 @@ document.addEventListener('app-session-ready',()=>{
  direct.disabled=false;
  }
  },true);
- panel.append(control,direct,status);$('adminArea').prepend(panel);
+ const migrate=button('Migra un documento R2 (pilota)',async()=>{
+ if(!adminAllowed()||migrate.disabled)return;
+ migrate.disabled=true;status.textContent='Ricerca documento da migrare…';
+ try{
+ const next=await sb.functions.invoke('r2-migrate-document',{body:{action:'next'}});
+ if(next.error)throw Error('Ricerca non riuscita');
+ if(!next.data?.next){status.textContent='Nessun documento da migrare.';return;}
+ const result=await sb.functions.invoke('r2-migrate-document',{body:{document_id:next.data.next}});
+ if(result.error||!result.data?.ok)throw Error('Migrazione non riuscita');
+ status.textContent='Copia verificata. Originale conservato. Migrati: '+(next.data.completed+1)+' · Restanti: '+(next.data.remaining-1);
+ }catch(e){status.textContent=e.message||'Errore migrazione';}finally{migrate.disabled=false;}
+ },true);
+ panel.append(control,direct,migrate,status);$('adminArea').prepend(panel);
 });
 
 const automaticScans=createAutoArchiveScanner({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openOriginal:previewArchiveOriginal,monthlyStatus,documentScanStatus,onMonthClosed:()=>refreshAdmin().then(()=>$('archiveRefresh').click()).catch(err)});
