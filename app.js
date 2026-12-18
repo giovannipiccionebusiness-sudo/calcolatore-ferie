@@ -676,7 +676,24 @@ document.addEventListener('app-session-ready',()=>{
   }catch{status.textContent='Test non riuscito: errore di connessione.';}
   finally{control.disabled=false;}
  },true);
- panel.append(control,status);$('adminArea').prepend(panel);
+ const direct=button('Test trasferimento diretto R2',async()=>{
+ if(!adminAllowed()||direct.disabled)return;
+ direct.disabled=true;status.textContent='Verifica diretta in corso…';
+ let urls=null,w=false,r=false,d=false;
+ try{
+ const result=await sb.functions.invoke('r2-direct-test',{body:{}});
+ if(result.error||!result.data?.put)throw Error('Autorizzazione collegamenti non riuscita');
+ urls=result.data;
+ const body='R2 connection test';
+ w=(await fetch(urls.put,{method:'PUT',headers:{'Content-Type':'text/plain'},body,credentials:'omit',referrerPolicy:'no-referrer'})).ok;
+ if(w){const response=await fetch(urls.get,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});r=response.ok&&(await response.text())===body;}
+ }catch{}finally{
+ if(urls?.remove){try{d=(await fetch(urls.remove,{method:'DELETE',credentials:'omit',referrerPolicy:'no-referrer'})).ok;}catch{}}
+ status.textContent='Diretto: scrittura '+(w?'OK':'KO')+' · lettura '+(r?'OK':'KO')+' · cancellazione '+(d?'OK':'KO');
+ direct.disabled=false;
+ }
+ },true);
+ panel.append(control,direct,status);$('adminArea').prepend(panel);
 });
 
 const automaticScans=createAutoArchiveScanner({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openOriginal:previewArchiveOriginal,monthlyStatus,documentScanStatus,onMonthClosed:()=>refreshAdmin().then(()=>$('archiveRefresh').click()).catch(err)});
