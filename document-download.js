@@ -5,7 +5,18 @@ function archiveFailure(status,data={}){
  const error=new Error(reconnect?'Il collegamento a Google Drive deve essere rinnovato dal responsabile.':status===401?'Sessione scaduta. Accedi nuovamente.':'Il documento archiviato non è al momento disponibile. Riprova.');
  error.code=reconnect?'ARCHIVE_RECONNECT_REQUIRED':status===401?'SESSION_REQUIRED':'ARCHIVE_UNAVAILABLE';return error;
 }
+// Coalesce simultaneous requests only; never persist private document bytes or signed URLs.
+const inFlight=new WeakMap();
 export async function downloadDocument(client, document, accessToken) {
+ if(!accessToken)throw archiveFailure(401);
+ let active=inFlight.get(client);if(!active){active=new Map();inFlight.set(client,active);}
+ const key=accessToken+'|'+document.id;
+ if(active.has(key))return active.get(key);
+ const request=downloadOnce(client,document,accessToken);
+ active.set(key,request);
+ try{return await request;}finally{if(active.get(key)===request)active.delete(key);}
+}
+async function downloadOnce(client, document, accessToken) {
  if(!accessToken)throw archiveFailure(401);
  // Prefer verified R2 objects; retain legacy archive for unmigrated records.
  try{
