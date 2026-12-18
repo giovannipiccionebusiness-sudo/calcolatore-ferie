@@ -350,9 +350,39 @@ async function sendUploadDraft(draft){
    if(session?.user?.id!==draft.worker_id||!profile?.active)throw Error('Account cambiato.');
    showUploadProgress('Invio foto · 0%',0);
    uploadProgressListener=percent=>showUploadProgress('Invio foto · '+percent+'%',percent);
-   const {error:uploadError}=await sb.storage.from('private-documents').upload(draft.path,draft.file,{contentType:draft.file.type,upsert:false});
+   let uploadedToR2=false;
+   try{
+    const actor=draft.worker_id;
+    const assertActor=()=>{if(session?.user?.id!==actor||!profile?.active)throw Error('Account cambiato.');};
+    const callR2=async(body)=>{assertActor();const r=await sb.functions.invoke('r2-document-upload',{body,headers:{Authorization:'Bearer '+session.access_token}});assertActor();if(r.error||!r.data)throw Error('R2 non disponibile');return r.data;};
+    const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await draft.file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+    const prepared=await callR2({action:'prepare',document_id:draft.id,month:draft.payload.month,mime_type:draft.file.type,byte_size:draft.file.size,sha256});
+    if(!prepared.verified){
+     const url=new URL(prepared.url);
+     if(url.protocol!=='https:'||url.hostname!=='1fb19548b8be9f486f518ba5e9bf79f3.eu.r2.cloudflarestorage.com'||url.port||url.username||url.password||!url.pathname.startsWith('/lavoro-facile-documenti/_pending/'+actor+'/'))throw Error('Indirizzo caricamento non valido');
+     assertActor();
+     await new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();xhr.open('PUT',url.href);xhr.timeout=120000;xhr.setRequestHeader('Content-Type',draft.file.type);
+      xhr.upload.onprogress=e=>{if(e.lengthComputable)uploadProgressListener?.(Math.min(95,Math.round(e.loaded/e.total*95)));};
+      xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(Error('Invio R2 non riuscito'));
+      xhr.onerror=xhr.ontimeout=xhr.onabort=()=>reject(Error('Connessione R2 interrotta'));
+      xhr.send(draft.file);
+     });
+     showUploadProgress('Verifica integrità del documento…',95);
+     const verified=await callR2({action:'verify',document_id:draft.id});
+     if(!verified.verified)throw Error('Verifica R2 non riuscita');
+    }
+    assertActor();uploadedToR2=true;
+   }catch{
+    // Keep the original route available if R2 fails. Reuse the same document UUID and bytes.
+    if(session?.user?.id!==draft.worker_id||!profile?.active)throw Error('Account cambiato.');
+    showUploadProgress('Connessione alternativa · invio foto…',0);
+   }
+   if(!uploadedToR2){
+    const {error:uploadError}=await sb.storage.from('private-documents').upload(draft.path,draft.file,{contentType:draft.file.type,upsert:false});
+    if(uploadError&&String(uploadError.statusCode)!=='409'&&!/already exists|duplicate/i.test(uploadError.message||''))throw uploadError;
+   }
    uploadProgressListener=null;
-   if(uploadError&&String(uploadError.statusCode)!=='409'&&!/already exists|duplicate/i.test(uploadError.message||''))throw uploadError;
    showUploadProgress('Foto inviata. Salvataggio del documento…');
    const {error}=await sb.from('documents').insert(draft.payload);
    if(error){
