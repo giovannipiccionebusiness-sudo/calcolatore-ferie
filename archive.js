@@ -1,6 +1,6 @@
 import {canReclassify} from './document-classification.js?v=162';
 import {documentAction,documentStatus} from './document-workflow.js?v=147';
-import {downloadDocument} from './document-download.js?v=133';
+import {downloadDocument} from './document-download.js?v=134';
 // Private, read-only worker archive. Supabase RLS remains authoritative.
 export function createWorkerArchive({client,getSession,allowed,openFile,typeLabel,stageLabel,statusLabel,renderScan=()=>{},onReset=()=>{},reviewDocument=()=>{},authorizeDocument=()=>{},reclassifyDocument=()=>{},deleteDocument=()=>{}}){
  const $=id=>document.getElementById(id),pageSize=20;
