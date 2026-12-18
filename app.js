@@ -701,7 +701,11 @@ document.addEventListener('app-session-ready',()=>{
  if(next.error)throw Error('Ricerca non riuscita');
  if(!next.data?.next){status.textContent='Nessun documento da migrare.';return;}
  const result=await sb.functions.invoke('r2-migrate-document',{body:{document_id:next.data.next}});
- if(result.error||!result.data?.ok)throw Error('Migrazione non riuscita');
+ if(result.error||!result.data?.ok){
+ const response=result.error?.context;
+ const detail=response instanceof Response?await response.json().catch(()=>null):null;
+ throw Error('Migrazione non riuscita: '+(detail?.error||result.data?.error||result.error?.message||'risposta non valida')+(response?.status?' (HTTP '+response.status+')':''));
+ }
  status.textContent='Copia verificata. Originale conservato. Migrati: '+(next.data.completed+1)+' · Restanti: '+(next.data.remaining-1);
  }catch(e){status.textContent=e.message||'Errore migrazione';}finally{migrate.disabled=false;}
  },true);
