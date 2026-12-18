@@ -1,7 +1,7 @@
 import {combineScannedRequests,requestsPdfName} from './scanned-requests-pdf.js?v=166';
 import {showDocument} from './document-viewer.js?v=165';
 import {makeEmailFile,sharingData} from './email-attachments.js?v=158';
-import {downloadDocument} from './document-download.js?v=133';
+import {downloadDocument} from './document-download.js?v=186';
 import {validEmail,select104Documents,emailDraft,cleanEmailFileName} from './document-email-core.js?v=158';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
 const button=(text,fn)=>{const b=el('button',text);b.type='button';b.className='doc-button outline';b.onclick=fn;return b;};
