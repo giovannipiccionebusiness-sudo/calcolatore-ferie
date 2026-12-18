@@ -709,7 +709,29 @@ document.addEventListener('app-session-ready',()=>{
  status.textContent='Copia verificata. Originale conservato. Migrati: '+(next.data.completed+1)+' · Restanti: '+(next.data.remaining-1);
  }catch(e){status.textContent=e.message||'Errore migrazione';}finally{migrate.disabled=false;}
  },true);
- panel.append(control,direct,migrate,status);$('adminArea').prepend(panel);
+ let running=false;
+ const bulk=button('Migrazione R2 — avvia / riprendi',async()=>{
+ if(!adminAllowed()||running)return;
+ running=true;bulk.disabled=true;migrate.disabled=true;stop.disabled=false;
+ try{
+ for(let i=0;i<20&&running&&adminAllowed();i++){
+ const next=await sb.functions.invoke('r2-migrate-document',{body:{action:'next'}});
+ if(next.error)throw Error('Ricerca non riuscita');
+ if(!next.data?.next){status.textContent='Migrazione completata.';break;}
+ status.textContent='Migrazione in corso · verificati '+next.data.completed+' · restanti '+next.data.remaining;
+ const result=await sb.functions.invoke('r2-migrate-document',{body:{document_id:next.data.next}});
+ if(result.error||!result.data?.ok){
+ const detail=result.error?.context instanceof Response?await result.error.context.json().catch(()=>null):null;
+ throw Error(detail?.error||'Trasferimento non riuscito');
+ }
+ status.textContent='Verificati '+(next.data.completed+1)+' · restanti '+(next.data.remaining-1);
+ if(i===19)status.textContent+=' · Lotto terminato. Premi riprendi per il prossimo lotto.';
+ await new Promise(resolve=>setTimeout(resolve,1500));
+ }
+ }catch(e){status.textContent='Migrazione sospesa: '+e.message;}finally{running=false;bulk.disabled=false;migrate.disabled=false;stop.disabled=true;}
+ },true);
+ const stop=button('Sospendi dopo il documento corrente',()=>{running=false;stop.disabled=true;},true);stop.disabled=true;
+ panel.append(control,direct,migrate,bulk,stop,status);$('adminArea').prepend(panel);
 });
 
 const automaticScans=createAutoArchiveScanner({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openOriginal:previewArchiveOriginal,monthlyStatus,documentScanStatus,onMonthClosed:()=>refreshAdmin().then(()=>$('archiveRefresh').click()).catch(err)});
