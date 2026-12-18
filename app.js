@@ -714,7 +714,7 @@ document.addEventListener('app-session-ready',()=>{
  if(!adminAllowed()||running)return;
  running=true;bulk.disabled=true;migrate.disabled=true;stop.disabled=false;
  try{
- for(let i=0;i<20&&running&&adminAllowed();i++){
+ for(let i=0;running&&adminAllowed();i++){
  const next=await sb.functions.invoke('r2-migrate-document',{body:{action:'next'}});
  if(next.error)throw Error('Ricerca non riuscita');
  if(!next.data?.next){status.textContent='Migrazione completata.';break;}
@@ -725,7 +725,7 @@ document.addEventListener('app-session-ready',()=>{
  throw Error(detail?.error||'Trasferimento non riuscito');
  }
  status.textContent='Verificati '+(next.data.completed+1)+' · restanti '+(next.data.remaining-1);
- if(i===19)status.textContent+=' · Lotto terminato. Premi riprendi per il prossimo lotto.';
+ if((i+1)%20===0){status.textContent+=' · Pausa automatica di 30 secondi.';for(let j=0;j<30&&running&&adminAllowed();j++)await new Promise(resolve=>setTimeout(resolve,1000));}
  await new Promise(resolve=>setTimeout(resolve,1500));
  }
  }catch(e){status.textContent='Migrazione sospesa: '+e.message;}finally{running=false;bulk.disabled=false;migrate.disabled=false;stop.disabled=true;}
