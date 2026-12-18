@@ -7,6 +7,16 @@ function archiveFailure(status,data={}){
 }
 export async function downloadDocument(client, document, accessToken) {
  if(!accessToken)throw archiveFailure(401);
+ // Prefer verified R2 objects; retain legacy archive for unmigrated records.
+ try{
+  const result=await client.functions.invoke('r2-document-download',{body:{document_id:document.id},headers:{Authorization:'Bearer '+accessToken}});
+  if(!result.error&&result.data?.storage==='r2'){
+   const url=new URL(result.data.url);
+   if(url.protocol!=='https:'||url.hostname!=='1fb19548b8be9f486f518ba5e9bf79f3.eu.r2.cloudflarestorage.com')throw new Error('Invalid storage endpoint');
+   const response=await fetch(url.href,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(25000)});
+   if(response.ok)return await response.blob();
+  }
+ }catch{}
  let failure=null;
  try{
   const response=await fetch(SUPABASE_URL+'/functions/v1/drive-archive',{
