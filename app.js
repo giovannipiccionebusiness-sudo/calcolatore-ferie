@@ -657,6 +657,28 @@ async function monthlyStatus(action,document_id){
  const result=await r.json();if(!r.ok)throw Error(result.error||'Chiusura mensile non disponibile.');return result;
 }
 const adminAllowed=()=>!!session&&profile?.role==='admin'&&profile.active;
+document.addEventListener('app-session-ready',()=>{
+ if(!adminAllowed()||$('r2TestPanel'))return;
+ const panel=node('section',null,'card');panel.id='r2TestPanel';
+ const status=node('p','Test temporaneo: nessun documento reale verrà utilizzato.');
+ status.setAttribute('role','status');
+ const control=button('Test connessione Cloudflare R2',async()=>{
+  if(!adminAllowed()||control.disabled)return;
+  control.disabled=true;status.textContent='Verifica in corso…';
+  try{
+   const {data,error}=await sb.functions.invoke('r2-connection-test',{body:{}});
+   let result=data;
+   if(error&&error.context instanceof Response){result=await error.context.json().catch(()=>null);}
+   if(!adminAllowed())return;
+   if(result&&typeof result.written==='boolean'){
+    status.textContent='Scrittura: '+(result.written?'OK':'KO')+' · Lettura: '+(result.read?'OK':'KO')+' · Cancellazione: '+(result.deleted?'OK':'KO')+(result.ok?' · Connessione riuscita.':' · Test non riuscito.');
+   }else status.textContent='Test non riuscito: '+(result?.error||error?.message||'Risposta non valida');
+  }catch{status.textContent='Test non riuscito: errore di connessione.';}
+  finally{control.disabled=false;}
+ },true);
+ panel.append(control,status);$('adminArea').prepend(panel);
+});
+
 const automaticScans=createAutoArchiveScanner({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openOriginal:previewArchiveOriginal,monthlyStatus,documentScanStatus,onMonthClosed:()=>refreshAdmin().then(()=>$('archiveRefresh').click()).catch(err)});
 const presenceReminders=createPresenceReminders({client:()=>sb,getSession:()=>session,allowed:adminAllowed,getWorkers:()=>people});
 const quickPresence=createQuickPresence({client:()=>sb,getSession:()=>session,allowed:adminAllowed,onReconnect:()=>reconnectDrive(),onWhatsAppReminder:presenceReminders.whatsapp,onPushReminder:presenceReminders.push,onSummary:data=>presenceOperations.receive(data)});
