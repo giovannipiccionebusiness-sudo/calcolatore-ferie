@@ -1,6 +1,6 @@
 {
-  "version": 146,
+  "version": 147,
   "important": true,
-  "title": "Aggiornamento importante di Lavoro Facile",
-  "message": "È importante aggiornare Lavoro Facile per utilizzare correttamente il caricamento dei documenti, le richieste di ferie e ROL e le notifiche. Salva eventuali modifiche in corso, poi premi “Aggiorna ora”. I dati già salvati e le bozze dei documenti vengono conservati."
+  "title": "Aggiornamento Lavoro Facile 9.57",
+  "message": "Nuovo sistema di caricamento dei documenti con verifica di integrità. Le bozze e i documenti già salvati vengono conservati. Aggiorna l’app quando non hai un invio in corso."
 }
