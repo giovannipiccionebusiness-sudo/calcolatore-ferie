@@ -1,6 +1,6 @@
 {
-  "version": 149,
+  "version": 150,
   "important": true,
-  "title": "Aggiornamento Lavoro Facile 9.59",
-  "message": "Ottimizzato il caricamento dei documenti e ridotte le richieste ripetute. Rimossi i comandi temporanei di migrazione. I documenti e le bozze già salvati sono conservati. Aggiorna l’app quando non hai un invio in corso."
+  "title": "Aggiornamento Lavoro Facile 9.60",
+  "message": "Ridotti i download automatici delle scansioni già archiviate: apri la scansione quando serve. Le nuove scansioni e gli originali restano gestiti come prima. Aggiorna l’app quando non hai un invio in corso."
 }

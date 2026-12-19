@@ -15,7 +15,7 @@ import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=186';
+import './app-version.js?v=187';
 import {createColleagueUpload} from './colleague-upload.js?v=185';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
@@ -32,7 +32,7 @@ import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-men
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';
 import {createWorkerArchive} from './archive.js?v=186';
-import {createAutoArchiveScanner} from './auto-scan.js?v=186';
+import {createAutoArchiveScanner} from './auto-scan.js?v=187';
 import {saveUploadDraft,readUploadDraft,deleteUploadDraft} from './upload-draft.js?v=35';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.10';
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from './config.js';
