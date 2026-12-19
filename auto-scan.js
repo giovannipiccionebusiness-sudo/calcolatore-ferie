@@ -36,12 +36,18 @@ export function createAutoArchiveScanner({client,getSession,allowed,openOriginal
   if(!/\.(jpe?g|png|webp)$/i.test(d.file_path||d.file_name)&&!pdf){box.append(node('small','Formato non elaborabile: originale conservato.'),original);return;}
   const state=node('small','In attesa della scansione automatica…');box.append(state,original);const generation=epoch;
   function current(){return generation===epoch&&allowed()&&box.isConnected;}
-  async function obtain(){
+  async function obtain(loadArchived=false){
    if(!current())return null;
    const db=client();if(monthly){const latest=await db.from('documents').select('id').eq('worker_id',d.worker_id).eq('month',d.month).eq('category','presenze').eq('stage','final').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1);if(latest.error)throw latest.error;if(latest.data?.[0]?.id!==d.id)return {skip:true};}
    const r=await db.from('test_document_scans').select('*').eq('document_id',d.id).maybeSingle();if(r.error)throw r.error;
    if(!current())return null;
    let row=r.data?.source_path===d.file_path&&r.data.algorithm_version===6?r.data:null,blob;
+   // Archived scans are downloaded only on explicit request; new/pending scans keep the existing automatic flow.
+   if(row&&!monthly&&!loadArchived&&documentScanStatus){
+    const archived=await documentScanStatus(d.id).catch(()=>null);
+    if(!current())return null;
+    if(archived?.job?.status==='done')return {deferred:true};
+   }
    if(row){const saved=await db.storage.from('document-scans-test').download(row.file_path);if(!saved.error)blob=saved.data;}
    if(!blob){state.textContent='Ritaglio e miglioramento automatici in corso…';const src={data:await download(db,d,getSession()?.access_token)};if(!current())return null;
     const result=pdf?await scanPdf(src.data,scanPhoto,(n,total)=>{state.textContent=`Ritaglio e miglioramento pagina ${n} di ${total}…`;}):await scanPhoto(src.data);if(!current())return null;blob=result.file;
@@ -50,17 +56,22 @@ export function createAutoArchiveScanner({client,getSession,allowed,openOriginal
    }
    if(!current())return null;const url=URL.createObjectURL(blob);urls.add(url);return {url,cropped:row.cropped,pdf};
   }
-  function start(){if(!current())return;state.textContent='Preparazione della scansione…';
-   let job=jobs.get(d.id);if(!job){job=queue.then(obtain);jobs.set(d.id,job);queue=job.catch(()=>{});}
-   job.then(result=>{if(!current())return;if(!result){jobs.delete(d.id);start();return;}
+  function start(loadArchived=false){if(!current())return;state.textContent='Preparazione della scansione…';
+   let job=jobs.get(d.id);if(!job){job=queue.then(()=>obtain(loadArchived));jobs.set(d.id,job);queue=job.catch(()=>{});}
+   job.then(result=>{if(!current())return;if(!result){jobs.delete(d.id);start(loadArchived);return;}
+    if(result.deferred){
+     state.textContent='Originale e scansione verificati su Drive. Anteprima disponibile su richiesta.';
+     const load=node('button','Carica scansione');load.type='button';load.className='doc-link';
+     load.onclick=()=>{if(!current())return;load.disabled=true;load.remove();if(jobs.get(d.id)===job)jobs.delete(d.id);start(true);};box.append(load);return;
+    }
     if(result.skip){state.textContent='Definitivo precedente: viene scansionato solo l’ultimo mensile completo.';return;}
     state.textContent=result.pdf?'PDF elaborato pagina per pagina · originale conservato':result.cropped?'Ritagliata e migliorata automaticamente · originale conservato':'Foto intera migliorata: bordi incerti, nessun ritaglio automatico.';
     const img=node('img');img.className='auto-scan-image';img.src=result.url;img.alt=result.cropped?'Foto ritagliata e migliorata':'Foto intera migliorata, ritaglio non applicato';img.loading='lazy';
     const open=node('button','Apri scansione');open.type='button';open.className='doc-link';open.onclick=()=>preview(result.url,d);if(!result.pdf)box.prepend(img);box.append(open);
     if(result.pdf)open.onclick=()=>preview(result.url,d);
-    if(!monthly&&documentScanStatus){const line=node('small','Scansione in attesa di archiviazione su Drive.');box.append(line);const poll=async()=>{if(!current())return;try{const r=await documentScanStatus(d.id);if(!current())return;if(r.job?.status==='done'){line.textContent='Originale e scansione verificati su Drive.';return;}line.textContent=r.job?.last_error?'Archiviazione da riprovare: '+r.job.last_error:'Archiviazione della scansione su Drive in corso…';}catch(e){if(!current())return;line.textContent='Scansione conservata nell’app. Drive in attesa: '+e.message;}const timer=setTimeout(()=>{timers.delete(timer);poll();},60000);timers.add(timer);};poll();}
-    if(monthly&&monthlyStatus){const line=node('small','Originale e scansione in attesa di verifica su Drive. I settimanali restano conservati.');box.append(line);let first=true;const poll=async()=>{if(!current())return;try{const r=await monthlyStatus(first?'enqueue':'status',d.id);first=false;if(!current())return;const c=r.closure;if(c?.status==='done'){line.textContent='Originale e scansione verificati su Drive · settimanali precedenti eliminati.';if(!closedSeen.has(d.id)){closedSeen.add(d.id);onMonthClosed();}return;}line.textContent=c?.last_error?'Chiusura non completata: '+c.last_error:'Archiviazione mensile in corso. I settimanali saranno rimossi dopo le verifiche.';}catch(e){if(!current())return;line.textContent='Chiusura mensile in attesa: '+e.message;}const timer=setTimeout(()=>{timers.delete(timer);poll();},60000);timers.add(timer);};poll();}
-   }).catch(e=>{jobs.delete(d.id);if(!current())return;state.textContent='Scansione non disponibile. Originale conservato. '+(e.message||'');const retry=node('button','Riprova scansione');retry.type='button';retry.className='doc-link';retry.onclick=()=>{retry.remove();start();};box.append(retry);});
+    if(!monthly&&documentScanStatus){const line=node('small','Scansione in attesa di archiviazione su Drive.');box.append(line);const poll=async()=>{if(!current())return;try{const r=await documentScanStatus(d.id);if(!current())return;if(r.job?.status==='done'){line.textContent='Originale e scansione verificati su Drive.';return;}line.textContent=r.job?.last_error?'Archiviazione da riprovare: '+r.job.last_error:'Archiviazione della scansione su Drive in corso…';}catch(e){if(!current())return;line.textContent='Scansione conservata nell’app. Drive in attesa: '+e.message;}const timer=setTimeout(()=>{timers.delete(timer);poll();},300000);timers.add(timer);};poll();}
+    if(monthly&&monthlyStatus){const line=node('small','Originale e scansione in attesa di verifica su Drive. I settimanali restano conservati.');box.append(line);let first=true;const poll=async()=>{if(!current())return;try{const r=await monthlyStatus(first?'enqueue':'status',d.id);first=false;if(!current())return;const c=r.closure;if(c?.status==='done'){line.textContent='Originale e scansione verificati su Drive · settimanali precedenti eliminati.';if(!closedSeen.has(d.id)){closedSeen.add(d.id);onMonthClosed();}return;}line.textContent=c?.last_error?'Chiusura non completata: '+c.last_error:'Archiviazione mensile in corso. I settimanali saranno rimossi dopo le verifiche.';}catch(e){if(!current())return;line.textContent='Chiusura mensile in attesa: '+e.message;}const timer=setTimeout(()=>{timers.delete(timer);poll();},300000);timers.add(timer);};poll();}
+   }).catch(e=>{jobs.delete(d.id);if(!current())return;state.textContent='Scansione non disponibile. Originale conservato. '+(e.message||'');const retry=node('button','Riprova scansione');retry.type='button';retry.className='doc-link';retry.onclick=()=>{retry.remove();start(loadArchived);};box.append(retry);});
   }
   // No image is processed for workers. Only the selected administrator archive is rendered.
   queueMicrotask(start);
