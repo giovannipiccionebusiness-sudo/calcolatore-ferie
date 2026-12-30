@@ -6,9 +6,10 @@ export function chooseDocumentSection(d,{allowed,save}){
  return new Promise(resolve=>{
   const previous=document.activeElement,dialog=document.createElement('dialog');dialog.className='app-confirm';
   const make=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
-  const title=make('h2','Cambia sezione'),context=make('p','Sezione attuale: '+documentSections[d.category]),label=make('label','Sposta in'),select=make('select');
+  const title=make('h2',d.category==='presenze'?'Cambia tipo o sezione':'Cambia sezione'),context=make('p','Sezione attuale: '+documentSections[d.category]+(d.category==='presenze'?' · '+(d.stage==='final'?'Definitivo mensile':'Settimanale'):'')),label=make('label','Sposta in'),select=make('select');
   select.className='doc-select';select.setAttribute('aria-label','Sezione corretta');
-  for(const [value,text] of Object.entries(documentSections)){if(value===d.category)continue;const option=make('option',text);option.value=value;select.append(option);}
+  for(const [value,text] of Object.entries(documentSections)){if(value===d.category&&value!=='presenze')continue;const option=make('option',text);option.value=value;select.append(option);}
+  if(d.category==='presenze')select.value='presenze';
   label.append(select);
   const period=make('div'),month=make('p','Mese di riferimento: '+d.month),stageLabel=make('label','Tipo di foglio'),stage=make('select'),weekLabel=make('label','Settimana di riferimento'),week=make('select');
   stage.className=week.className='doc-select';stage.setAttribute('aria-label','Tipo di foglio presenze');week.setAttribute('aria-label','Settimana di riferimento');
@@ -19,9 +20,10 @@ export function chooseDocumentSection(d,{allowed,save}){
    const start=new Date(friday),end=new Date(friday);start.setUTCDate(start.getUTCDate()-4);end.setUTCDate(end.getUTCDate()+2);
    const o=make('option',fmt(start)+' – '+fmt(end));o.value=friday.toISOString().slice(0,10);week.append(o);
   }
+  if(d.category==='presenze'){stage.value=d.stage==='final'?'weekly':'final';}
   stageLabel.append(stage);weekLabel.append(week);period.append(month,stageLabel,weekLabel,make('p','Correzione amministrativa: puoi indicare una settimana del mese del documento, anche se il caricamento dei lavoratori è chiuso.'));
   const updatePeriod=()=>{period.hidden=select.value!=='presenze';weekLabel.hidden=stage.value!=='weekly';};select.onchange=stage.onchange=updatePeriod;updatePeriod();
-  const explanation=make('p','Il file originale sarà conservato. Il documento tornerà in attesa nella nuova sezione, senza autorizzazione o verifica automatica. Eventuali esiti precedenti resteranno nello storico.'),error=make('p');error.setAttribute('role','status');
+  const explanation=make('p','Il file originale sarà conservato. Il documento tornerà in attesa nella sezione e nel tipo scelti, senza autorizzazione o verifica automatica. Eventuali esiti precedenti resteranno nello storico. Lo spostamento non recupera i settimanali già rimossi da una chiusura mensile completata.'),error=make('p');error.setAttribute('role','status');
   const controls=make('div');controls.className='app-confirm-actions';const cancel=make('button','Annulla'),submit=make('button','Sposta senza approvare');cancel.type=submit.type='button';controls.append(cancel,submit);
   dialog.append(title,context,label,period,explanation,error,controls);let busy=false,settled=false;
   const finish=value=>{if(settled)return;settled=true;if(dialog.open)dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};

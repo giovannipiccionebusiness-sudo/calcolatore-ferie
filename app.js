@@ -1,4 +1,4 @@
-import {canReclassify,chooseDocumentSection} from './document-classification.js?v=162';
+import {canReclassify,chooseDocumentSection} from './document-classification.js?v=188';
 import {createDocumentEmail} from './document-email.js?v=186';
 import {createPresenceOperations} from './presence-operations.js?v=176';
 import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
@@ -15,7 +15,7 @@ import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=187';
+import './app-version.js?v=188';
 import {createColleagueUpload} from './colleague-upload.js?v=185';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
@@ -31,7 +31,7 @@ import {refreshAdminMenu,revealAdminTask,resetAdminMenu,openAdminSection} from '
 import {revealWorkerTarget,refreshWorkerMenu,resetWorkerMenu} from './worker-menu.js?v=167';
 import {appConfirm,appNotice} from './app-dialog.js?v=37';
 import {createMultiPageCapture} from './multipage.js?v=35';
-import {createWorkerArchive} from './archive.js?v=186';
+import {createWorkerArchive} from './archive.js?v=188';
 import {createAutoArchiveScanner} from './auto-scan.js?v=187';
 import {saveUploadDraft,readUploadDraft,deleteUploadDraft} from './upload-draft.js?v=35';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.10';
@@ -406,7 +406,7 @@ async function openFile(d){
  const owner=session?.user?.id;
  const popup=await showDocument(()=>downloadDocument(sb,d,session?.access_token),{name:d.file_name||'Documento',context:['Sezione: '+(typeLabel[d.category]||d.category||'Documenti'),people.find(p=>p.id===d.worker_id)?.full_name||d.recipient_name||(d.worker_id===session?.user?.id?profile?.full_name:''),stageLabel[d.stage],d.month].filter(Boolean).join(' · '),onReconnect:adminAllowed()?()=>reconnectDrive():null,allowed:()=>session?.user?.id===owner&&!!profile?.active});
  if(popup?.open&&adminAllowed())popup.querySelector('nav').append(button('Elimina caricamento',async()=>{if(await deleteDocument(d))popup.close();},true));
- if(popup?.open&&adminAllowed()&&canReclassify(d))popup.querySelector('nav').append(button('Cambia sezione',async()=>{if(await reclassifyDocument(d))popup.close();},true));
+ if(popup?.open&&adminAllowed()&&canReclassify(d))popup.querySelector('nav').append(button(d.category==='presenze'?'Cambia tipo foglio':'Cambia sezione',async()=>{if(await reclassifyDocument(d))popup.close();},true));
  if(popup?.open&&adminAllowed()&&d.worker_id==='60d6c259-e421-474b-9c5c-cc1d641e32d5'&&d.category==='presenze')popup.querySelector('nav').append(button('Confronta ore · prova OCR',()=>{popup.close();ocrPilot.openDocument(d);},true));
  return popup;
 }
@@ -416,7 +416,7 @@ async function refreshWorker(){if(!profile?.active||profile.role==='admin')retur
  const {data:notes}=await sb.from('notifications').select('*').eq('worker_id',session.user.id).order('created_at',{ascending:false}).limit(30);const n=$('myNotifications');n.replaceChildren();if(!notes?.length)n.textContent='Nessun messaggio.';for(const t of notes||[]){const row=node('div',null,'doc-row'),left=node('div');left.append(node('strong',t.message),node('small',dateLabel(t.created_at)));row.append(left);if(!t.read_at)row.append(button('Letto',async()=>{await sb.rpc('mark_notification_read',{p_id:t.id});await refreshWorker()},true));n.append(row)}refreshWorkerMenu(docs,notes||[]);}
 $('adminSite').onchange=()=>refreshAdmin();$('adminMonth').onchange=()=>refreshAdmin();$('refreshAdmin').onclick=()=>refreshAdmin();
 async function refreshAdmin(){if(profile?.role!=='admin')return;const [p,d]=await Promise.all([sb.from('profiles').select('*').order('full_name'),sb.from('documents').select('*').eq('month',$('adminMonth').value).order('created_at',{ascending:false})]);if(p.error||d.error){err(p.error||d.error);return}const emailActor=session?.user.id;const emailResult=await sb.rpc('admin_worker_emails');if(profile?.role!=='admin'||session?.user.id!==emailActor)return;const emailMap=new Map((emailResult.data||[]).map(x=>[x.id,x.email]));people=(p.data||[]).map(x=>({...x,login_email:emailMap.get(x.id)||null}));docs=(d.data||[]).filter(x=>!$('adminSite').value||x.site===$('adminSite').value);const active=people.filter(x=>x.active&&x.role==='worker'&&(!$('adminSite').value||x.site===$('adminSite').value));$('adminStats').textContent=`${active.length} lavoratori attivi · ${docs.length} caricamenti nel mese · ${docs.filter(x=>documentAction(x)==='review').length} da verificare · ${docs.filter(x=>documentAction(x)==='authorize').length} da autorizzare`;
- const pend=$('pendingDocs'),done=$('reviewedDocs');pend.replaceChildren();done.replaceChildren();for(const d of docs.filter(d=>!docs.some(x=>x.replaces===d.id))){const person=people.find(x=>x.id===d.worker_id),target=documentAction(d)==='review'?pend:done,row=node('div',null,'doc-row'),left=node('div');left.append(node('strong',`${person?.full_name||d.recipient_name||'Lavoratore'} · ${typeLabel[d.category]}`),node('small',`${stageLabel[d.stage]} · ${dateLabel(d.created_at)} · ${documentStatus(d)}`));if(d.submitted_name)left.append(node('small','Inviato da '+d.submitted_name+' per '+(d.recipient_name||person?.full_name||'il collega')));if(d.review_reason)left.append(node('small',d.review_reason));row.append(left);const controls=node('div',null,'doc-toolbar');controls.append(button('Apri',()=>openFile(d),true));if(documentAction(d)==='review'){controls.append(button('Verifica',()=>review(d,'verified')),button('Respingi',()=>review(d,'rejected'),true))}else if(documentAction(d)==='authorize'){controls.append(button('Autorizzare',()=>authorize(d,'approved')),button('Non autorizzare',()=>authorize(d,'denied'),true))}if(canReclassify(d))controls.append(button('Cambia sezione',()=>reclassifyDocument(d),true));controls.append(button('Elimina caricamento',()=>deleteDocument(d),true));row.dataset.documentId=d.id;row.dataset.adminAction=documentAction(d);row.append(controls);target.append(row)}if(!pend.childNodes.length)pend.textContent='Nessun documento da verificare.';if(!done.childNodes.length)done.textContent='Nessun documento verificato o respinto.';
+ const pend=$('pendingDocs'),done=$('reviewedDocs');pend.replaceChildren();done.replaceChildren();for(const d of docs.filter(d=>!docs.some(x=>x.replaces===d.id))){const person=people.find(x=>x.id===d.worker_id),target=documentAction(d)==='review'?pend:done,row=node('div',null,'doc-row'),left=node('div');left.append(node('strong',`${person?.full_name||d.recipient_name||'Lavoratore'} · ${typeLabel[d.category]}`),node('small',`${stageLabel[d.stage]} · ${dateLabel(d.created_at)} · ${documentStatus(d)}`));if(d.submitted_name)left.append(node('small','Inviato da '+d.submitted_name+' per '+(d.recipient_name||person?.full_name||'il collega')));if(d.review_reason)left.append(node('small',d.review_reason));row.append(left);const controls=node('div',null,'doc-toolbar');controls.append(button('Apri',()=>openFile(d),true));if(documentAction(d)==='review'){controls.append(button('Verifica',()=>review(d,'verified')),button('Respingi',()=>review(d,'rejected'),true))}else if(documentAction(d)==='authorize'){controls.append(button('Autorizzare',()=>authorize(d,'approved')),button('Non autorizzare',()=>authorize(d,'denied'),true))}if(canReclassify(d))controls.append(button(d.category==='presenze'?'Cambia tipo foglio':'Cambia sezione',()=>reclassifyDocument(d),true));controls.append(button('Elimina caricamento',()=>deleteDocument(d),true));row.dataset.documentId=d.id;row.dataset.adminAction=documentAction(d);row.append(controls);target.append(row)}if(!pend.childNodes.length)pend.textContent='Nessun documento da verificare.';if(!done.childNodes.length)done.textContent='Nessun documento verificato o respinto.';
  const users=$('pendingUsers');users.replaceChildren();for(const p of people.filter(x=>!x.active&&x.role==='worker')){const row=node('div',null,'doc-row'),left=node('div');left.append(node('strong',p.full_name||p.id),node('small',p.id));const select=node('select');select.className='doc-select';for(const [v,label] of [['N153','Corte d’Appello'],['N148','ENAV'],['N154','N154 - Acquedotto Pugliese']]){const opt=node('option',label);opt.value=v;select.append(opt)}const ctl=node('div');ctl.append(select,button('Abilita',async()=>{if(!confirm('Abilitare questo lavoratore per '+select.value+'?'))return;const {error}=await sb.from('profiles').update({active:true,site:select.value}).eq('id',p.id);if(error)err(error);else refreshAdmin()}));row.append(left,ctl);users.append(row)}if(!users.childNodes.length)users.textContent='Nessuna richiesta di registrazione in sospeso.'}
 async function addNotification(worker_id,kind,message,week_ending=null){return sb.from('notifications').insert({worker_id,kind,message,week_ending,created_by:session.user.id})}
 
@@ -461,9 +461,9 @@ async function deleteDocument(d){
 async function reclassifyDocument(d){
  const changed=await chooseDocumentSection(d,{allowed:adminAllowed,save:async(document,category,metadata)=>{
   const {data,error}=await sb.rpc('reclassify_document_full',{p_document:document.id,p_category:category,p_stage:metadata.stage,p_week_ending:metadata.week_ending,p_expected_version:document.classification_version??1,p_expected_review:document.review_status,p_expected_authorization:document.authorization});
-  if(error)throw error;if(!data||data.category!==category)throw Error('Spostamento non salvato. Aggiorna e riprova.');
+  if(error)throw error;if(!data||data.category!==category||data.stage!==metadata.stage||data.week_ending!==metadata.week_ending)throw Error('Spostamento non salvato. Aggiorna e riprova.');
  }});
- if(changed){await refreshAdmin();await notificationCenter.refresh(true);msg('Documento spostato nella sezione corretta, in attesa di gestione.');}
+ if(changed){await refreshAdmin();await notificationCenter.refresh(true);msg('Documento spostato nella sezione e nel tipo scelti, da verificare.');}
  return changed;
 }
 

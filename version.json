@@ -1,6 +1,6 @@
 {
-  "version": 150,
+  "version": 151,
   "important": true,
-  "title": "Aggiornamento Lavoro Facile 9.60",
-  "message": "Ridotti i download automatici delle scansioni già archiviate: apri la scansione quando serve. Le nuove scansioni e gli originali restano gestiti come prima. Aggiorna l’app quando non hai un invio in corso."
+  "title": "Aggiornamento Lavoro Facile 9.61",
+  "message": "L’amministratore può spostare i fogli presenze da settimanali a definitivi mensili e viceversa, scegliendo la settimana. Il file originale viene conservato. Aggiorna quando non hai un invio in corso."
 }
