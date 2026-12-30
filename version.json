@@ -1,6 +1,6 @@
 {
-  "version": 153,
+  "version": 154,
   "important": true,
-  "title": "Aggiornamento Lavoro Facile 9.63",
-  "message": "Puoi cambiare tipo o sezione del foglio anche dall’anteprima nella Consultazione rapida presenze. Dopo lo spostamento ritrovi i caricamenti aggiornati dello stesso lavoratore."
+  "title": "Aggiornamento Lavoro Facile 9.64",
+  "message": "Nel caricamento presenze compare solo la modalità attiva: settimanale o definitivo mensile. Il definitivo già inviato può essere sostituito entro l’ultimo giorno del mese di riferimento; il precedente resta nello storico."
 }

@@ -2,7 +2,7 @@ import {canReclassify,chooseDocumentSection} from './document-classification.js?
 import {createDocumentEmail} from './document-email.js?v=186';
 import {createPresenceOperations} from './presence-operations.js?v=176';
 import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} from './upload-feedback.js?v=153';
-import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=172';
+import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=191';
 import {createPresenceReminders} from './presence-reminders.js?v=176';
 import {isAuthorizationRequest,documentAction,documentStatus} from './document-workflow.js?v=147';
 import {createQuickPresence} from './quick-presence.js?v=190';
@@ -15,8 +15,8 @@ import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=190';
-import {createColleagueUpload} from './colleague-upload.js?v=185';
+import './app-version.js?v=191';
+import {createColleagueUpload} from './colleague-upload.js?v=191';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
 import {setupPasswordRecovery} from './password-recovery.js?v=59';
@@ -219,7 +219,7 @@ function showCameraRetry(selection){
  cameraRetryPanel.style.cssText='border:2px solid #b54708;background:#fff8ed;padding:20px;position:sticky;top:8px;z-index:21';
  cameraRetryPanel.setAttribute('role','alert');
  cameraRetryPanel.append(node('h3','Caricamento non completato'),node('p','La foto non è arrivata all’app e non è stata inviata. Riprova. Se succede ancora, scatta la foto con la Fotocamera del telefono e poi selezionala dalla Galleria.'));
- cameraRetryPanel.append(button('Riprova caricamento',()=>pick(selection.stage)),button('Chiudi avviso',()=>{clearCameraRetry();clearCameraSelection();selectedUpload=null;},true));
+ cameraRetryPanel.append(button('Riprova caricamento',()=>pick(selection.stage==='final'&&selection.replaces?'final_replacement':selection.stage)),button('Chiudi avviso',()=>{clearCameraRetry();clearCameraSelection();selectedUpload=null;},true));
  $('workerArea').prepend(cameraRetryPanel);
  cameraRetryPanel.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -265,32 +265,35 @@ async function restoreUploadState(){
  if(pendingDraft)$('month').value=pendingDraft.payload.month;
  await refreshWorker();
  if(saved&&!pendingDraft){
-  try{selectedUpload=await validateUploadSelection(saved.stage);}catch{selectedUpload=null;}
+  try{selectedUpload=await validateUploadSelection(saved.stage==='final'&&saved.replaces?'final_replacement':saved.stage);}catch{selectedUpload=null;}
   showCameraRetry(saved);
  }
  if(pendingDraft){showDocuments();renderUploadRecovery();}else await multiPage.restore(session.user.id);
 }
-const uploadButtons=['updateSheet','replaceSheet','finalSheet','uploadOther'];
+const uploadButtons=['updateSheet','replaceSheet','finalSheet','replaceFinalSheet','uploadOther'];
 async function validateUploadSelection(a){
  if(!profile?.active||profile.role!=='worker')throw new Error('Accedi con un account lavoratore abilitato.');
- const weekly=['weekly','replacement'].includes(a),date=$('workerWeek').value,week=weekly?weeklyKey(date):null;
- const month=weekly?(week?.slice(0,7)||''):a==='final'?(await readPresenceUploadWindow(sb,profile.site)).month:$('month').value;
+ if(!['weekly','replacement','final','final_replacement','request'].includes(a))throw Error('Tipo di caricamento non valido.');
+ const weekly=['weekly','replacement'].includes(a),final=['final','final_replacement'].includes(a),date=$('workerWeek').value,week=weekly?weeklyKey(date):null,stage=final?'final':a;
+ const month=weekly?(week?.slice(0,7)||''):final?(await readPresenceUploadWindow(sb,profile.site)).month:$('month').value;
  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))throw new Error('Seleziona la fine della settimana o il mese di riferimento.');
  if(weekly&&(!week||!/^\d{4}-\d{2}-\d{2}$/.test(week)||new Date(week+'T12:00:00').getDay()!==5)){
   $('workerWeekChoice').focus();throw new Error('Seleziona la fine della settimana prevista dal tuo orario.');
  }
  let matching=docs;
- if(a==='replacement'||a==='weekly'){
+ if(weekly||final){
   const {data,error}=await sb.from('documents').select('id,category,stage,week_ending,created_at,replaces').eq('worker_id',session.user.id).eq('month',month);
-  if(error)throw error;
-  matching=data||[];
+  if(error)throw error;matching=data||[];
  }
  const replacedIds=new Set(matching.map(d=>d.replaces).filter(Boolean));
- const recent=matching.filter(d=>!replacedIds.has(d.id)&&d.category==='presenze'&&['weekly','replacement'].includes(d.stage)&&d.week_ending===week).sort((a,b)=>b.created_at.localeCompare(a.created_at));
- if(a==='weekly'&&recent.length)throw new Error('Hai già caricato il foglio presenze per questa settimana. Per correggerlo premi “Sostituisci foglio presenze settimanale”.');
- if(a==='replacement'&&!recent.length)throw new Error('Non risulta un foglio già inviato per la settimana selezionata. Chiudi questo avviso, apri “Carica foglio presenze” e premi “Carica foglio presenze settimanale” per il primo invio.');
- await assertPresenceUploadMode(sb,{site:profile.site,month,stage:a,week,category:a==='request'?$('docType').value:'presenze'});
- return Object.freeze({stage:a,month,week,category:a==='request'?$('docType').value:'presenze',replaces:a==='replacement'?recent[0].id:null,note:a==='request'?$('docNote').value.trim():'',worker_id:session.user.id,site:profile.site});
+ const current=matching.filter(d=>!replacedIds.has(d.id)&&d.category==='presenze'&&(final?d.stage==='final':['weekly','replacement'].includes(d.stage)&&d.week_ending===week)).sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
+ if(a==='weekly'&&current.length)throw new Error('Hai già caricato il foglio presenze per questa settimana. Per correggerlo premi “Sostituisci foglio presenze settimanale”.');
+ if(a==='replacement'&&!current.length)throw new Error('Non risulta un foglio già inviato per la settimana selezionata. Usa Carica foglio presenze settimanale per il primo invio.');
+ if(a==='final'&&current.length)throw Error('Hai già caricato il definitivo di questo mese. Usa “Sostituisci foglio definitivo”.');
+ if(a==='final_replacement'&&!current.length)throw Error('Non risulta un definitivo da sostituire. Usa “Invia foglio definitivo” per il primo invio.');
+ const replaces=['replacement','final_replacement'].includes(a)?current[0].id:null;
+ await assertPresenceUploadMode(sb,{site:profile.site,month,stage,week,replaces,category:a==='request'?$('docType').value:'presenze'});
+ return Object.freeze({stage,month,week,category:a==='request'?$('docType').value:'presenze',replaces,note:a==='request'?$('docNote').value.trim():'',worker_id:session.user.id,site:profile.site});
 }
 async function pick(a){
  if(uploading)return;
@@ -298,8 +301,8 @@ async function pick(a){
  if(pendingDraft){showDocuments();renderUploadRecovery();appNotice('Hai già una foto pronta da inviare. Riprendi o elimina il caricamento in sospeso prima di scegliere un altro foglio.','Caricamento in sospeso');return;}
  try{
   const selected=await validateUploadSelection(a);revealWorkerTarget(a==='request'?$('docType'):$('updateSheet'));
-  if(a==='final'&&selected.month>=monthNow()&&!await appConfirm('Il mese selezionato è ancora in corso. Il foglio definitivo deve comprendere tutti i giorni del mese. Continuare?'))return;
-  if(a==='final'&&!await appConfirm('Confermi che il foglio è completo per TUTTO il mese e firmato a mano?'))return;
+  if(selected.stage==='final'&&selected.month>=monthNow()&&!await appConfirm('Il mese selezionato è ancora in corso. Il foglio definitivo deve comprendere tutti i giorni del mese. Continuare?'))return;
+  if(selected.stage==='final'&&!await appConfirm('Confermi che il foglio è completo per TUTTO il mese e firmato a mano?'))return;
   if(selected.category==='congedo_parentale'){clearCameraRetry();clearCameraSelection();showDocuments();multiPage.open(selected).catch(err);return;}
   clearCameraRetry();clearCameraSelection();showDocuments();
   const captured=await openDocumentCamera();
@@ -308,7 +311,7 @@ async function pick(a){
   else await acceptUploadFile(captured,selected);
  }catch(e){err(e);appNotice(e.message||'Riprova dopo aver aggiornato l’elenco.',a==='replacement'?'Sostituzione del foglio':'Caricamento non avviato');}
 }
-$('updateSheet').onclick=()=>pick('weekly');$('replaceSheet').onclick=()=>pick('replacement');$('finalSheet').onclick=()=>pick('final');$('uploadOther').onclick=()=>pick('request');
+$('updateSheet').onclick=()=>pick('weekly');$('replaceSheet').onclick=()=>pick('replacement');$('finalSheet').onclick=()=>pick('final');$('replaceFinalSheet').onclick=()=>pick('final_replacement');$('uploadOther').onclick=()=>pick('request');
 $('docType').addEventListener('change',()=>{
  multiPage.close();
 });
