@@ -23,7 +23,7 @@ test('worker upload browser returns to identical filtered/scrolled list and sess
  const root=new Element('div'),document={activeElement:null,body:new Element('body'),head:new Element('head'),createElement:t=>new Element(t),getElementById:()=>root};
  const docs=[{id:'weekly',worker_id:'a',category:'presenze',stage:'weekly',month:'2026-11',week_ending:'2026-11-27',created_at:'2026-11-27',review_status:'verified',file_name:'weekly.pdf'},
  {id:'final',worker_id:'a',category:'presenze',stage:'final',month:'2026-11',created_at:'2026-11-30',review_status:'pending',file_name:'final.pdf'}];
- let allowed=true,downloaded=[],preview=null,consultations=0;
+ let allowed=true,downloaded=[],preview=null,consultations=0,moves=[],mode='cancel';
  const api={from(table){const filters=[];const q={select:()=>q,eq:(k,v)=>{filters.push([k,v]);return q;},order:()=>q,range:async()=>({data:table==='documents'?docs.filter(d=>filters.every(([k,v])=>d[k]===v)):[],error:null})};return q;}};
  const sandbox={document,console,Intl,Date,Map,Set,Array,Number,String,Error,AbortSignal,SUPABASE_URL:'fixture',SUPABASE_ANON_KEY:'fixture',localStorage:{},
  Option:function(t,v){const n=new Element('option',t);n.value=v;return n;},
@@ -37,7 +37,7 @@ test('worker upload browser returns to identical filtered/scrolled list and sess
   const body=source.replace(/^import .*;$/mg,'').replace(/\bexport /g,'');
   vm.runInContext(file==='presence-upload-browser.js'?'(function(){'+body+';globalThis.showPresenceUploads=showPresenceUploads;})();':body,sandbox);
  }
- const quick=sandbox.createQuickPresence({client:()=>api,getSession:()=>({user:{id:'admin'},access_token:'fixture'}),allowed:()=>allowed});
+ const quick=sandbox.createQuickPresence({client:()=>api,getSession:()=>({user:{id:'admin'},access_token:'fixture'}),allowed:()=>allowed,reclassifyDocument:async file=>{moves.push(file.id);if(mode==='cancel')return null;if(mode==='error')throw Error('Conflitto');return {...file,category:mode==='section'?'malattia':'presenze',stage:mode==='section'?'request':'final',week_ending:null,review_status:'pending',classification_version:2};}});
  quick.setWorkers([]);await quick.selectScope({month:'2026-11',period:'final',filter:'all'});
  const list=root.children[0].children.at(-1),first=list.children[0],search=all(root,'input').find(x=>x.type==='search');list.scrollTop=321;search.value='ALFA';
  button(root,'📂 Vedi caricamenti').onclick();let popup=document.body.children.at(-1);assert(popup.open);
@@ -45,5 +45,16 @@ test('worker upload browser returns to identical filtered/scrolled list and sess
  await fileButtons[0].onclick();assert.deepEqual(downloaded,['weekly']);assert(popup.open);button(preview.navigation,'← Torna ai caricamenti').onclick();assert(!preview.open);assert(popup.open);
  button(popup,'← Torna all’elenco lavoratori').onclick();assert(!popup.open);assert.equal(list.children[0],first);assert.equal(list.scrollTop,321);assert.equal(search.value,'ALFA');assert.equal(consultations,0);
  button(root,'📂 Vedi caricamenti').onclick();popup=document.body.children.at(-1);await all(popup,'button').find(x=>x.textContent==='Apri foglio').onclick();assert(preview.open);
+ // The command cancels and fails without losing the open preview.
+ const move=button(preview.navigation,'Sposta documento');assert(move);await move.onclick();assert(preview.open);assert(popup.open);assert.equal(moves.length,1);
+ mode='error';await move.onclick();assert(preview.open);assert(popup.open);assert(!move.disabled);assert.equal(moves.length,2);
+ // A successful move updates local file types/counters and returns to this worker's uploads.
+ mode='save';await move.onclick();assert(!preview.open);assert(!popup.open);popup=document.body.children.at(-1);assert(popup.open);
+ const summaries=all(popup,'h3').map(n=>n.textContent);assert.deepEqual(summaries,['Settimanali · 0','Definitivi mensili · 2']);
+ assert.equal(list.scrollTop,321);assert.equal(search.value,'ALFA');assert.equal(consultations,0);
+ await all(popup,'button').find(x=>x.textContent==='Apri foglio').onclick();assert(preview.open);
+ mode='section';await button(preview.navigation,'Sposta documento').onclick();assert(!preview.open);assert(!popup.open);popup=document.body.children.at(-1);assert(popup.open);
+ assert.deepEqual(all(popup,'h3').map(n=>n.textContent),['Settimanali · 0','Definitivi mensili · 1'],'moving to illness removes the file from attendance uploads');
+ await all(popup,'button').find(x=>x.textContent==='Apri foglio').onclick();assert(preview.open);
  allowed=false;quick.clear();assert(!popup.open);assert(!preview.open);assert.equal(consultations,0);
 });

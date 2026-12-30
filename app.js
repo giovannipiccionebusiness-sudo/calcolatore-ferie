@@ -5,7 +5,7 @@ import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} f
 import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=172';
 import {createPresenceReminders} from './presence-reminders.js?v=176';
 import {isAuthorizationRequest,documentAction,documentStatus} from './document-workflow.js?v=147';
-import {createQuickPresence} from './quick-presence.js?v=189';
+import {createQuickPresence} from './quick-presence.js?v=190';
 import {createDriveOcrPilot} from './drive-ocr-ui.js?v=133';
 import {showDocument} from './document-viewer.js?v=165';
 import {downloadDocument} from './document-download.js?v=186';
@@ -15,7 +15,7 @@ import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=189';
+import './app-version.js?v=190';
 import {createColleagueUpload} from './colleague-upload.js?v=185';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
@@ -458,13 +458,15 @@ async function deleteDocument(d){
  finally{deletingDocuments.delete(d.id);}
 }
 
-async function reclassifyDocument(d){
+async function reclassifyDocument(d,{refresh=true,returnDocument=false}={}){
+ let updated=null;
  const changed=await chooseDocumentSection(d,{allowed:adminAllowed,save:async(document,category,metadata)=>{
   const {data,error}=await sb.rpc('reclassify_document_full',{p_document:document.id,p_category:category,p_stage:metadata.stage,p_week_ending:metadata.week_ending,p_expected_version:document.classification_version??1,p_expected_review:document.review_status,p_expected_authorization:document.authorization});
   if(error)throw error;if(!data||data.category!==category||data.stage!==metadata.stage||data.week_ending!==metadata.week_ending)throw Error('Spostamento non salvato. Aggiorna e riprova.');
+  updated=data;
  }});
- if(changed){await refreshAdmin();await notificationCenter.refresh(true);msg('Documento spostato nella sezione e nel tipo scelti, da verificare.');}
- return changed;
+ if(changed){if(refresh)await refreshAdmin();await notificationCenter.refresh(true);msg('Documento spostato nella sezione e nel tipo scelti, da verificare.');}
+ return changed&&returnDocument?updated:changed;
 }
 
 const reviewing=new Set();
@@ -690,7 +692,7 @@ const adminAllowed=()=>!!session&&profile?.role==='admin'&&profile.active;
 
 const automaticScans=createAutoArchiveScanner({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openOriginal:previewArchiveOriginal,monthlyStatus,documentScanStatus,onMonthClosed:()=>refreshAdmin().then(()=>$('archiveRefresh').click()).catch(err)});
 const presenceReminders=createPresenceReminders({client:()=>sb,getSession:()=>session,allowed:adminAllowed,getWorkers:()=>people});
-const quickPresence=createQuickPresence({client:()=>sb,getSession:()=>session,allowed:adminAllowed,onReconnect:()=>reconnectDrive(),onWhatsAppReminder:presenceReminders.whatsapp,onPushReminder:presenceReminders.push,onSummary:data=>presenceOperations.receive(data)});
+const quickPresence=createQuickPresence({client:()=>sb,getSession:()=>session,allowed:adminAllowed,reclassifyDocument:d=>reclassifyDocument(d,{refresh:false,returnDocument:true}),onReconnect:()=>reconnectDrive(),onWhatsAppReminder:presenceReminders.whatsapp,onPushReminder:presenceReminders.push,onSummary:data=>presenceOperations.receive(data)});
 const documentEmail=createDocumentEmail({client:()=>sb,getSession:()=>session,getProfile:()=>profile,getWorkers:()=>people});
 const presenceOperations=createPresenceOperations({client:()=>sb,getSession:()=>session,allowed:adminAllowed,quickPresence,getWorkers:()=>people});
 const archive=createWorkerArchive({client:()=>sb,getSession:()=>session,allowed:adminAllowed,openFile,typeLabel,stageLabel,statusLabel,renderScan:automaticScans.render,onReset:automaticScans.clear,reviewDocument:review,authorizeDocument:authorize,reclassifyDocument,deleteDocument});

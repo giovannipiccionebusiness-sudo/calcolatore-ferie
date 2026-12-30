@@ -1,6 +1,6 @@
 {
-  "version": 152,
+  "version": 153,
   "important": true,
-  "title": "Aggiornamento Lavoro Facile 9.62",
-  "message": "Nella Consultazione rapida presenze puoi vedere tutti i fogli settimanali e definitivi di ogni lavoratore per il mese scelto e tornare allo stesso elenco mantenendo filtri e posizione."
+  "title": "Aggiornamento Lavoro Facile 9.63",
+  "message": "Puoi cambiare tipo o sezione del foglio anche dall’anteprima nella Consultazione rapida presenze. Dopo lo spostamento ritrovi i caricamenti aggiornati dello stesso lavoratore."
 }

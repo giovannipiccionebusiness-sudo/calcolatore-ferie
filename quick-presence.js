@@ -7,7 +7,7 @@ import {downloadDocument} from './document-download.js?v=186';
 import {rosterRows,presenceFiles,consultationKey,weeksForMonth,weekLabel,weekKey} from './quick-presence-core.js?v=142';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
 const btn=(text,fn)=>{const b=el('button',text);b.type='button';b.className='doc-button outline';b.onclick=fn;return b;};
-export function createQuickPresence({client,getSession,allowed,onReconnect,onWhatsAppReminder=null,onPushReminder=null,onSummary=()=>{}}){
+export function createQuickPresence({client,getSession,allowed,onReconnect,onWhatsAppReminder=null,onPushReminder=null,onSummary=()=>{},reclassifyDocument=null}){
  const panel=el('section');panel.id='quickPresence';panel.className='card qp-panel';panel.hidden=true;
  const title=el('h2','Consultazione rapida presenze'),filters=el('div'),month=el('input'),cdc=el('select'),period=el('select'),search=el('input'),list=el('div'),status=el('p'),open=btn('Apri primo foglio',()=>openWorker(0));
  month.type='month';month.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date()).slice(0,7);search.type='search';search.placeholder='Cerca cognome o matricola';filters.className='qp-filters';
@@ -38,6 +38,7 @@ html:has(.qp-uploads-dialog[open]),body:has(.qp-uploads-dialog[open]){overflow:h
 .qp-uploads-dialog>header{display:flex;align-items:center;gap:8px;padding:14px;background:white;flex-shrink:0}.qp-uploads-dialog>header>div{flex:1;min-width:0}.qp-uploads-dialog h2{font:700 18px system-ui;margin:0;overflow-wrap:anywhere}.qp-uploads-dialog header p{font:14px system-ui;margin:5px 0 0}.qp-uploads-dialog button{width:auto!important;min-height:42px!important;margin:0!important;padding:8px 12px!important;font:600 14px system-ui!important;border:1px solid #b6d7cf;border-radius:10px;background:white;color:#08695d}.qp-uploads-dialog header button{flex:0 0 42px}
 .qp-uploads-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 14px}.qp-uploads-body>p,.qp-uploads-body section>p{font:14px/1.45 system-ui}.qp-uploads-body h3{font:700 16px system-ui;margin:16px 0 8px}.qp-uploads-body article{display:grid;gap:6px;border:1px solid #cae1d8;border-radius:12px;padding:12px;margin:8px 0;background:white;overflow-wrap:anywhere}.qp-uploads-body article strong{font:650 14px/1.4 system-ui}.qp-uploads-body article p{font:13px/1.4 system-ui;margin:0;color:#536f64}.qp-uploads-body article small{font:13px system-ui;color:#536f64}.qp-uploads-body article button{justify-self:start}
 .qp-uploads-dialog footer{flex-shrink:0;padding:12px 14px;border-top:1px solid #cae1d8;background:white}.qp-uploads-dialog footer button{width:100%!important}
+.qp-move-tools{display:flex;gap:6px;margin-top:4px}.qp-viewer .qp-move-tools button{width:auto!important;min-height:32px!important;padding:5px 9px!important;font-size:12px!important;margin:0!important}.qp-move-tools+p:empty{display:none}
 `;document.head.append(style);
  let accounts=[],rows=[],docs=[],generation=0,selection='',dialog=null,viewEpoch=0,owner=null,loaded=false,remoteMarks=new Set(),employment=[],employmentDialog=null,uploadsDialog=null;
  const historyFiles=new Map(),historyRequests=new Map();
@@ -64,6 +65,25 @@ html:has(.qp-uploads-dialog[open]),body:has(.qp-uploads-dialog[open]){overflow:h
  if(g!==generation||!valid(actor))return;const employmentRows=[];for(let offset=0;;offset+=200){const r=await client().from('worker_employment_status').select('*').order('worker_key').range(offset,offset+199);if(r.error)throw r.error;if(g!==generation||!valid(actor))return;employmentRows.push(...r.data);if(r.data.length<200)break;}const loadedRows=rosterRows(accounts,data.people);const synced=await syncConsultations(client(),actor,collected,loadedRows,requestedMonth,globalThis.localStorage,()=>{if(g!==generation||!valid(actor))throw Error('Sessione o mese cambiati');});if(g!==generation||!valid(actor))return;owner=actor;employment=employmentRows;rows=loadedRows;docs=collected;remoteMarks=synced.marks;loaded=true;const old=cdc.value;cdc.replaceChildren(new Option('Tutti i CDC',''));for(const site of [...new Set(rows.map(p=>p.site).filter(Boolean))].sort())cdc.append(new Option(site,site));cdc.value=[...cdc.options].some(o=>o.value===old)?old:'';render();
  }catch(e){if(g===generation&&valid(actor)){list.replaceChildren();status.textContent='Caricamento non riuscito: '+e.message;}}finally{if(g===generation)refresh.disabled=false;}}
 
+
+ function appendMoveAction(navigation,file,person,actor,epoch){
+  if(!file||!reclassifyDocument)return;
+  const tools=el('div'),message=el('p');tools.className='qp-move-tools';message.setAttribute('role','status');
+  const move=btn('Sposta documento',async()=>{
+   if(move.disabled||!valid(actor)||epoch!==viewEpoch)return;
+   move.disabled=true;message.textContent='';
+   try{
+    const updated=await reclassifyDocument(file);
+    if(!updated||!valid(actor)||epoch!==viewEpoch)return;
+    const scroll=list.scrollTop;
+    generation++;docs=docs.map(d=>d.id===updated.id?updated:d);historyFiles.clear();historyRequests.clear();
+    // Refresh counters and period membership without changing the selected filters.
+    render();list.scrollTop=scroll;openUploads(person);
+   }catch(e){if(valid(actor)&&epoch===viewEpoch)message.textContent=e.message||'Spostamento non completato.';}
+   finally{move.disabled=false;}
+  });
+  tools.append(move);navigation.append(tools,message);
+ }
  function openUploads(person){
   if(!valid(owner)||!loaded)return;closeView();const actor=owner,epoch=viewEpoch,requestedMonth=month.value;
   uploadsDialog=showPresenceUploads({documents:docs,person,month:requestedMonth,weekLabel,allowed:()=>valid(actor)&&epoch===viewEpoch,
@@ -71,7 +91,7 @@ html:has(.qp-uploads-dialog[open]),body:has(.qp-uploads-dialog[open]){overflow:h
    openDocument:async(file,parent)=>{
     if(!parent.open||!valid(actor)||epoch!==viewEpoch||dialog?.open)return;
     const navigation=el('div');navigation.className='qp-navigation';navigation.append(el('p',person.label+' · '+uploadLabel(file)));
-    let preview;const actions=el('div');actions.className='qp-actions';actions.append(btn('← Torna ai caricamenti',()=>preview?.close()),btn('Elenco lavoratori',()=>closeView()));navigation.append(actions);
+    let preview;const actions=el('div');actions.className='qp-actions';actions.append(btn('← Torna ai caricamenti',()=>preview?.close()),btn('Elenco lavoratori',()=>closeView()));navigation.append(actions);appendMoveAction(navigation,file,person,actor,epoch);
     await showDocument(()=>downloadDocument(client(),file,getSession()?.access_token),{
      name:file.file_name,context:'Foglio presenze · '+person.label+' · '+requestedMonth,navigation,onReconnect,
      allowed:()=>valid(actor)&&epoch===viewEpoch&&parent.open,
@@ -109,6 +129,7 @@ html:has(.qp-uploads-dialog[open]),body:has(.qp-uploads-dialog[open]){overflow:h
   whats.disabled=!onWhatsAppReminder;push.disabled=!onPushReminder||!person.account_id;reminders.append(whats,push);if(!person.account_id)reminderStatus.textContent='Push non disponibile senza account del lavoratore. Puoi usare WhatsApp.';
  }
 
+ appendMoveAction(navigation,file,person,actor,epoch);
  const viewing=showDocument(async()=>{if(!file)throw Error('Foglio mancante per '+periodText()+'. Puoi scegliere un foglio da “Caricamenti precedenti”, qui sopra.');return downloadDocument(client(),file,getSession()?.access_token);},{name:file?.file_name||'Foglio mancante',context:'Foglio presenze · '+person.label+' · '+(file&&!currentFile?'Storico · '+uploadLabel(file):periodText()),navigation,onOpen:d=>{if(epoch!==viewEpoch||!valid(actor)){d.close();return;}dialog=d;d.classList.add('qp-viewer');},allowed:()=>valid(actor)&&epoch===viewEpoch,onReconnect});
  if(choices.open)fillHistory();await viewing;
  }
