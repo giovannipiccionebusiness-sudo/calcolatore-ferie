@@ -1,6 +1,6 @@
 {
-  "version": 151,
+  "version": 152,
   "important": true,
-  "title": "Aggiornamento Lavoro Facile 9.61",
-  "message": "L’amministratore può spostare i fogli presenze da settimanali a definitivi mensili e viceversa, scegliendo la settimana. Il file originale viene conservato. Aggiorna quando non hai un invio in corso."
+  "title": "Aggiornamento Lavoro Facile 9.62",
+  "message": "Nella Consultazione rapida presenze puoi vedere tutti i fogli settimanali e definitivi di ogni lavoratore per il mese scelto e tornare allo stesso elenco mantenendo filtri e posizione."
 }

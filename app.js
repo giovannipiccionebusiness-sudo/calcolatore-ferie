@@ -5,7 +5,7 @@ import {uploadReference,inspectUploadImage,uploadDuplicates,showUploadReceipt} f
 import {createPresenceUploadMode,assertPresenceUploadMode,readPresenceUploadWindow} from './presence-upload-mode.js?v=172';
 import {createPresenceReminders} from './presence-reminders.js?v=176';
 import {isAuthorizationRequest,documentAction,documentStatus} from './document-workflow.js?v=147';
-import {createQuickPresence} from './quick-presence.js?v=153';
+import {createQuickPresence} from './quick-presence.js?v=189';
 import {createDriveOcrPilot} from './drive-ocr-ui.js?v=133';
 import {showDocument} from './document-viewer.js?v=165';
 import {downloadDocument} from './document-download.js?v=186';
@@ -15,7 +15,7 @@ import {createWeekChanges} from './week-changes.js?v=105';
 import {createDailyPresence} from './daily-presence.js?v=86';
 import {createAdminShifts} from './admin-shifts.js?v=82';
 import {createPresenceConsole} from './presence-ui.js?v=133';
-import './app-version.js?v=188';
+import './app-version.js?v=189';
 import {createColleagueUpload} from './colleague-upload.js?v=185';
 import {createHourBudget} from './hour-budget-ui.js?v=133';
 import {accountSiteLabel,createWorkplaceSelect} from './workplaces.js?v=61';
