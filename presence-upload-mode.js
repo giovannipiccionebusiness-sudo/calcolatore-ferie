@@ -50,7 +50,9 @@ export function createPresenceUploadMode({client,getSession,getProfile,isUploadi
    $('updateSheet').classList.toggle('weekly-upload-exists',weeklyExists);
    $('updateSheet').setAttribute('aria-disabled',String(weeklyExists||isUploading()||w.mode!=='weekly'));
    $('updateSheet').title=weeklyExists?'Foglio già caricato: usa Sostituisci foglio presenze settimanale.':'';
-   $('updateSheet').disabled=$('replaceSheet').disabled=isUploading()||w.mode!=='weekly';
+   $('updateSheet').disabled=isUploading()||w.mode!=='weekly'||weeklyExists;
+   $('updateSheet').textContent=weeklyExists?'Settimanale già caricato':'＋ Carica foglio presenze settimanale';
+   $('replaceSheet').disabled=isUploading()||w.mode!=='weekly'||!weeklyExists;
    $('finalSheet').classList.toggle('final-upload-exists',finalExists);
    $('finalSheet').disabled=isUploading()||w.mode!=='final'||finalExists;
    $('finalSheet').textContent=finalExists?'Definitivo già caricato · '+w.month:'Invia foglio definitivo'+(w.mode==='final'?' · '+w.month:'');

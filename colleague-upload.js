@@ -1,5 +1,5 @@
 import {inspectUploadImage,uploadReference} from './upload-feedback.js?v=153';
-import {readPresenceUploadWindow,assertPresenceUploadMode} from './presence-upload-mode.js?v=191';
+import {readPresenceUploadWindow,assertPresenceUploadMode} from './presence-upload-mode.js?v=192';
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from './config.js';
 import {openDocumentCamera} from './live-camera.js?v=60';
 import {makeMultiPDF,jpegPage} from './multipage.js?v=66';

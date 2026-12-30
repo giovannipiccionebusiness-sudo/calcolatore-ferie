@@ -22,11 +22,14 @@ function setup(){
  return {sandbox,ui,get,setWindow:w=>{window=w;},setExists:v=>{exists=v;},setError:v=>{error=v;},api};
 }
 test('only active card is shown, and final replacement follows existing upload and server date',async()=>{
- const x=setup();await x.ui.refreshWorker();assert(!x.get('presenceWeeklyCard').hidden);assert(x.get('presenceFinalCard').hidden);
+ const x=setup();await x.ui.refreshWorker();assert(!x.get('presenceWeeklyCard').hidden);assert(x.get('presenceFinalCard').hidden);assert(!x.get('updateSheet').disabled);assert(x.get('replaceSheet').disabled);
+ x.setExists(true);await x.ui.refreshWorker();assert(x.get('updateSheet').disabled);assert(!x.get('replaceSheet').disabled);
+ x.setExists(false);
  x.setWindow({mode:'final',month:'2026-12',today:'2026-12-31',message:'final'});await x.ui.refreshWorker();
  assert(x.get('presenceWeeklyCard').hidden);assert(!x.get('presenceFinalCard').hidden);assert(!x.get('finalSheet').disabled);assert(x.get('replaceFinalSheet').hidden);
  x.setExists(true);await x.ui.refreshWorker();assert(x.get('finalSheet').disabled);assert(!x.get('replaceFinalSheet').hidden);assert(!x.get('replaceFinalSheet').disabled);
  x.setWindow({mode:'final',month:'2026-12',today:'2027-01-01',message:'previous month'});await x.ui.refreshWorker();assert(x.get('replaceFinalSheet').disabled);assert.match(x.get('finalReplacementHelp').textContent,/scaduto/);
+ x.setWindow({mode:'weekly',month:'2027-01',week:'2027-01-08',today:'2027-01-08',message:'next week'});x.setExists(false);await x.ui.refreshWorker();assert(!x.get('updateSheet').disabled);assert(x.get('replaceSheet').disabled);
  x.setWindow({mode:'closed',month:'2027-01',today:'2027-01-02',message:'closed'});await x.ui.refreshWorker();assert(x.get('presenceWeeklyCard').hidden);assert(x.get('presenceFinalCard').hidden);
  x.setError(true);await x.ui.refreshWorker();assert(x.get('presenceWeeklyCard').hidden);assert(x.get('presenceFinalCard').hidden);
 });

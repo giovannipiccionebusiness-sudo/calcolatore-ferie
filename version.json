@@ -1,6 +1,6 @@
 {
-  "version": 154,
+  "version": 155,
   "important": true,
-  "title": "Aggiornamento Lavoro Facile 9.64",
-  "message": "Nel caricamento presenze compare solo la modalità attiva: settimanale o definitivo mensile. Il definitivo già inviato può essere sostituito entro l’ultimo giorno del mese di riferimento; il precedente resta nello storico."
+  "title": "Aggiornamento Lavoro Facile 9.65",
+  "message": "Il primo invio settimanale e definitivo è consentito una sola volta per periodo. Dopo il caricamento il pulsante iniziale si disattiva: usa il comando di sostituzione per inviare una versione aggiornata, entro le scadenze previste."
 }
