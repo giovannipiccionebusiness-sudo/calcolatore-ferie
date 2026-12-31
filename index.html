@@ -83,7 +83,7 @@ main:has(#docsApp:not(.hidden)):has(#adminArea:not(.hidden)){max-width:1280px}
 .presence-final-card{background:linear-gradient(135deg,#e6f5ee,#f3faf6);border:1px solid #aed5c1}
 .presence-final-card .presence-card-icon{background:#087e71;color:#fff}
 .presence-final-help{font-size:13px;line-height:1.5;color:#355b4d;margin:14px 0}
-.presence-final-card .doc-button{background:linear-gradient(125deg,#087e71,#07594f);box-shadow:0 5px 14px #07594f24;border-radius:13px;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.presence-final-card .doc-button{color:#fff;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.35;background:linear-gradient(125deg,#087e71,#07594f);box-shadow:0 5px 14px #07594f24;border-radius:13px;font-size:15px;display:flex;align-items:center;justify-content:center;gap:10px}
 .presence-final-card .doc-button span{font-size:24px}
 #weeklySummary{font-size:12px;line-height:1.5;padding:0 3px}
 #closePresenceDialog{background:transparent;border:0;box-shadow:none;margin-bottom:0;color:#536f65}
@@ -118,7 +118,7 @@ let manualStorageKey='ferie-facili';const $=id=>document.getElementById(id),fiel
 
 window.addEventListener('leave-account-owner',e=>{manualStorageKey=e.detail?.id?'ferie-facili-user:'+e.detail.id:'ferie-facili';let saved={};try{saved=JSON.parse(localStorage.getItem(manualStorageKey)||'{}');}catch{}fields.forEach(k=>$(k).value=saved[k]||'');update();});
 function openSection(docs){$('docsApp').classList.toggle('hidden',!docs);$('calcApp').classList.toggle('hidden',docs);$('tabDocs').classList.toggle('active',docs);$('tabCalc').classList.toggle('active',!docs)}$('tabDocs').addEventListener('click',()=>openSection(true));$('tabCalc').addEventListener('click',()=>openSection(false));openSection(true);
-</script><script type="module" src="./app.js?v=192"></script><script type="module" src="./install-app.js?v=49"></script><script>(()=>{const dialog=document.getElementById('presenceDialog'),open=document.getElementById('openPresenceDialog');open.addEventListener('click',()=>{if(dialog.open)dialog.close();dialog.showModal();});document.getElementById('closePresenceDialog').onclick=()=>dialog.close();document.getElementById('presenceCloseTop').onclick=()=>dialog.close();for(const id of ['updateSheet','replaceSheet','finalSheet','replaceFinalSheet'])document.getElementById(id).addEventListener('click',()=>dialog.close(),{capture:true});dialog.addEventListener('close',()=>{if(open.isConnected)open.focus({preventScroll:true});});})();</script></body></html>
+</script><script type="module" src="./app.js?v=193"></script><script type="module" src="./install-app.js?v=49"></script><script>(()=>{const dialog=document.getElementById('presenceDialog'),open=document.getElementById('openPresenceDialog');open.addEventListener('click',()=>{if(dialog.open)dialog.close();dialog.showModal();});document.getElementById('closePresenceDialog').onclick=()=>dialog.close();document.getElementById('presenceCloseTop').onclick=()=>dialog.close();for(const id of ['updateSheet','replaceSheet','finalSheet','replaceFinalSheet'])document.getElementById(id).addEventListener('click',()=>dialog.close(),{capture:true});dialog.addEventListener('close',()=>{if(open.isConnected)open.focus({preventScroll:true});});})();</script></body></html>
 
 
 
